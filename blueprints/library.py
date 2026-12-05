@@ -195,25 +195,55 @@ def avatar(user_id):
     )
 
 
+def _decode_image():
+    """Valida, redimensiona e devolve a imagem em JPEG."""
+    try:
+        raw = base64.b64decode(str(data().get('image', '')).split(',')[-1], validate=True)
+        if len(raw) > 2 * 1024 * 1024:
+            return None, err('A imagem deve ter até 2 MB.')
+        with Image.open(io.BytesIO(raw)) as image:
+            if image.width * image.height > 25_000_000:
+                return None, err('Imagem muito grande.')
+            image = image.convert('RGB')
+            image.thumbnail((1600, 1600))
+            output = io.BytesIO()
+            image.save(output, format='JPEG', quality=85, optimize=True)
+            return output.getvalue(), None
+    except (ValueError, UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        return None, err('Escolha uma imagem válida em JPEG, PNG ou WebP.')
+
+
+@bp.route('/api/users/<int:user_id>/banner')
+def banner(user_id):
+    row = db.one('SELECT banner FROM users WHERE id=?', (user_id,))
+    if not row or not row['banner']:
+        return err('Imagem não encontrada.', 404)
+    return Response(
+        row['banner'],
+        mimetype='image/jpeg',
+        headers={'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff'},
+    )
+
+
 @bp.route('/api/profile/avatar', methods=['POST', 'DELETE'])
 @auth
 def update_avatar():
     raw = None
     if request.method == 'POST':
-        try:
-            raw = base64.b64decode(str(data().get('image', '')).split(',')[-1], validate=True)
-            if len(raw) > 2 * 1024 * 1024:
-                return err('A imagem deve ter até 2 MB.')
-            with Image.open(io.BytesIO(raw)) as image:
-                if image.width * image.height > 25_000_000:
-                    return err('Imagem muito grande.')
-                image = image.convert('RGB')
-                image.thumbnail((512, 512))
-                output = io.BytesIO()
-                image.save(output, format='JPEG', quality=85, optimize=True)
-                raw = output.getvalue()
-        except (ValueError, UnidentifiedImageError, OSError, Image.DecompressionBombError):
-            return err('Escolha uma imagem válida em JPEG, PNG ou WebP.')
-
+        raw, error = _decode_image()
+        if error:
+            return error
     db.execute('UPDATE users SET avatar=? WHERE id=?', (raw, session['uid']))
+    return jsonify(ok=True)
+
+
+@bp.route('/api/profile/banner', methods=['POST', 'DELETE'])
+@auth
+def update_banner():
+    raw = None
+    if request.method == 'POST':
+        raw, error = _decode_image()
+        if error:
+            return error
+    db.execute('UPDATE users SET banner=? WHERE id=?', (raw, session['uid']))
     return jsonify(ok=True)

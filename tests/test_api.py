@@ -69,6 +69,18 @@ class SavepointTest(unittest.TestCase):
   savepoint.init();savepoint.init()
   self.assertEqual(len(self.a.get('/api/films').json),16)
   self.assertEqual(len(self.a.get('/api/lists').json),3)
+ def test_profile_banner_upload(self):
+  import base64
+  from io import BytesIO
+  from PIL import Image
+  buf=BytesIO(); Image.new('RGB',(120,40),(30,20,50)).save(buf,format='PNG')
+  image='data:image/png;base64,'+base64.b64encode(buf.getvalue()).decode()
+  self.assertEqual(self.post(self.a,'/api/profile/banner',{'image':image})['ok'],True)
+  self.assertTrue(self.a.get('/api/session').json['user']['has_banner'])
+  self.assertTrue(self.a.get(f'/api/users/{self.user1}').json['has_banner'])
+  self.assertEqual(self.a.get(f'/api/users/{self.user1}/banner').status_code,200)
+  r=self.a.delete('/api/profile/banner'); self.assertLess(r.status_code,300,r.data)
+  self.assertFalse(self.a.get('/api/session').json['user']['has_banner'])
  def test_security(self):
   self.assertEqual(self.a.post('/api/profile',json={'bio':'x'},headers={'Origin':'https://evil.example'}).status_code,403)
   cookie=self.a.get_cookie('savepoint_session').value;self.post(self.a,'/api/auth/logout',{});self.a.set_cookie('savepoint_session',cookie)

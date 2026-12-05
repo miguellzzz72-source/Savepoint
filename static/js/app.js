@@ -131,6 +131,11 @@ const ACTIONS = {
   },
   'new-list': () => screens.newListSheet(),
   'more-reviews': (el) => screens.moreReviews(el),
+  'edit-profile': () => navigate('/ajustes'),
+  'edit-banner': () => navigate('/ajustes'),
+  connections: (el) => screens.connectionsSheet(Number(el.dataset.id), el.dataset.type),
+  'remove-avatar': () => removeImage('avatar'),
+  'remove-banner': () => removeImage('banner'),
   'add-to-list': (el) => requireUser() && screens.addToListsSheet(Number(el.dataset.id)),
   'add-film-list': (el) => screens.addFilmToListSheet(Number(el.dataset.id)),
   'expand-synopsis': (el) => {
@@ -176,6 +181,18 @@ const ACTIONS = {
     } catch (error) { toast(error.message); }
   },
 };
+
+async function removeImage(field) {
+  if (!confirm(field === 'avatar' ? 'Remover a foto de perfil?' : 'Remover o banner do perfil?')) return;
+  try {
+    await send(`/profile/${field}`, 'DELETE');
+    state.user = (await get('/session', 0)).user;
+    toast('Imagem removida.');
+    render();
+  } catch (error) {
+    toast(error.message);
+  }
+}
 
 async function toggleEntry(el, key) {
   if (!(await requireUser())) return;

@@ -235,54 +235,63 @@ export async function game(id) {
 export async function profile(id) {
   const u = await get(`/users/${id}`, 20000);
   const isMe = state.user?.id === u.id;
-  const fallback = state.films.find((f) => f.backdrop)?.backdrop || '';
-  const hero = u.recent?.[0]?.backdrop || u.favorites?.[0]?.backdrop || fallback;
+  const name = esc(u.username);
   const stats = u.stats || {};
+  const favorites = u.favorites || [];
+  const recent = u.recent || [];
+  const reviews = u.reviews || [];
+  const banner = u.has_banner
+    ? `/api/users/${u.id}/banner?v=${state.avatarVersion}`
+    : '/static/brand/banner-default.png';
 
   return `
-  <div class="profile-hero" style="background-image:url('${media(hero)}')">
-    <div class="profile-hero__shade"></div>
-    <button class="profile-hero__back" data-act="back" aria-label="Voltar">${icon('back')}</button>
+  <div class="profile-banner" style="background-image:url('${banner}')">
+    <button class="profile-banner__back" data-act="back" aria-label="Voltar">${icon('back')}</button>
+    ${isMe
+      ? `<div class="profile-banner__tools">
+           <button class="icon-btn" data-act="edit-profile" aria-label="Editar perfil">${icon('edit')}</button>
+           <button class="icon-btn" data-act="share" aria-label="Compartilhar">${icon('share')}</button>
+         </div>`
+      : `<button class="profile-banner__back profile-banner__share" data-act="share" aria-label="Compartilhar">${icon('share')}</button>`}
   </div>
 
   <div class="profile-id">
-    ${avatar({ id: u.id, username: u.username, has_avatar: u.has_avatar }, 'avatar--xl')}
-    <h1>${esc(u.username)}</h1>
-    <div class="profile-id__handle">@${esc(u.username)}${u.location ? ` · ${esc(u.location)}` : ''}</div>
-    ${u.bio ? `<p class="profile-id__bio">${esc(u.bio)}</p>` : ''}
+    <div class="avatar-frame">${avatar({ id: u.id, username: u.username, has_avatar: u.has_avatar }, 'avatar--xl')}</div>
+    <h1>${name} <span class="profile-badge" title="Membro Savepoint">✦</span></h1>
+    <div class="profile-links">
+      <button data-act="connections" data-id="${u.id}" data-type="followers">${u.followers} <span>Followers</span></button>
+      <button data-act="connections" data-id="${u.id}" data-type="following">${u.following} <span>Followings</span></button>
+    </div>
+    ${u.bio ? `<p class="profile-bio">${esc(u.bio)}${u.location ? ` · ${esc(u.location)}` : ''}</p>` : ''}
   </div>
 
   <div class="profile-stats">
-    <div class="stat"><div class="stat__num">${stats.watched || 0}</div><div class="stat__label">Jogos</div></div>
-    <div class="stat"><div class="stat__num">${stats.this_year || 0}</div><div class="stat__label">Este ano</div></div>
-    <div class="stat"><div class="stat__num">${stats.reviews || 0}</div><div class="stat__label">Reviews</div></div>
-    <div class="stat"><div class="stat__num">${u.followers || 0}</div><div class="stat__label">Seguidores</div></div>
+    <div class="stat"><div class="stat__num">${stats.watched || 0}</div><div class="stat__label">Total Films</div></div>
+    <div class="stat"><div class="stat__num">${stats.this_year || 0}</div><div class="stat__label">Film This Year</div></div>
+    <div class="stat"><div class="stat__num">${stats.lists || 0}</div><div class="stat__label">Lists</div></div>
+    <div class="stat"><div class="stat__num">${stats.reviews || 0}</div><div class="stat__label">Review</div></div>
   </div>
 
-  <div class="profile-actions">
-    ${isMe
-      ? `<a class="btn btn--ghost" href="/ajustes">${icon('edit')} Editar perfil</a>
-         <button class="btn btn--ghost" data-act="share">${icon('share')} Compartilhar</button>`
-      : `<button class="btn ${u.is_following ? 'btn--ghost' : 'btn--pink'}" data-act="follow" data-id="${u.id}">${u.is_following ? 'Seguindo' : 'Seguir'}</button>
-         <button class="btn btn--ghost" data-act="share">${icon('share')}</button>`}
-  </div>
-
-  <section class="section">
-    ${sectionHead('Favoritos', '')}
-    ${u.favorites?.length
-      ? `<div class="grid-4">${u.favorites.map((f) => poster(f)).join('')}</div>`
-      : emptyState('Nenhum favorito', isMe ? 'Marque até quatro jogos na página de cada um.' : 'Esta pessoa ainda não escolheu favoritos.')}
+  <section class="section profile-panel">
+    <div class="section__head section__head--center"><h2 class="section__title">${name}'s Favorite Films</h2></div>
+    ${favorites.length
+      ? `<div class="grid-4">${favorites.map((f) => poster(f)).join('')}</div>`
+      : `<div class="favorite-slots">${[1, 2, 3, 4].map(() => '<span class="favorite-slot"></span>').join('')}<p>Escolha até quatro favoritos na página de cada jogo.</p></div>`}
   </section>
 
   <section class="section">
-    ${sectionHead('Jogados recentemente', isMe ? '/diario' : '')}
-    ${u.recent?.length
-      ? rail(u.recent.map((f) => poster(f, { stars: true })))
-      : emptyState('Nada registrado', isMe ? 'Registre um jogo para começar seu histórico.' : 'Sem jogos públicos por aqui.')}
+    <div class="section__head"><h2 class="section__title">${name}'s Recent Watched</h2>${isMe ? '<a class="section__link" href="/diario">See All</a>' : ''}</div>
+    ${recent.length
+      ? rail(recent.map((f) => poster(f, { stars: true })))
+      : `<p class="muted" style="font-size:11px">Nenhum jogo registrado ainda.</p>`}
   </section>
 
-  ${u.reviews?.length ? `<section class="section">${sectionHead('Reviews recentes', '')}${u.reviews.map(reviewCard).join('')}</section>` : ''}
-  ${u.lists?.length ? `<section class="section">${sectionHead('Listas', '/listas')}${rail(u.lists.map((l) => `<a class="chip" href="/lista/${l.id}">${icon('list')} ${esc(l.title)}</a>`))}</section>` : ''}`;
+  <section class="section">
+    <div class="section__head"><h2 class="section__title">${name}'s Recent Reviewed</h2>${isMe ? '<a class="section__link" href="/comunidade">See All</a>' : ''}</div>
+    ${reviews.length
+      ? reviews.map(reviewCard).join('')
+      : `<p class="muted" style="font-size:11px">Nenhuma review publicada ainda.</p>`}
+  </section>`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -649,7 +658,19 @@ export async function settings() {
         <span class="btn btn--ghost btn--sm">${icon('plus')} Escolher imagem</span>
         <span class="file-pick__name" id="avatar-name">Nenhum arquivo</span>
       </label>
-      <span class="muted" style="font-size:10.5px">JPEG, PNG ou WebP até 2 MB.</span>
+    </div>
+    <div class="field">
+      <span class="field__label">Banner do perfil</span>
+      <label class="file-pick">
+        <input class="sr-only" type="file" name="banner" accept="image/png,image/jpeg,image/webp" id="banner-input">
+        <span class="btn btn--ghost btn--sm">${icon('plus')} Escolher banner</span>
+        <span class="file-pick__name" id="banner-name">Nenhum arquivo</span>
+      </label>
+      <span class="muted" style="font-size:10.5px">Imagem ampla, até 2 MB. Aparece no topo do perfil.</span>
+    </div>
+    <div class="profile-actions" style="margin:0 0 16px">
+      ${state.user.has_avatar ? '<button type="button" class="btn btn--ghost btn--sm" data-act="remove-avatar">Remover foto</button>' : ''}
+      ${state.user.has_banner ? '<button type="button" class="btn btn--ghost btn--sm" data-act="remove-banner">Remover banner</button>' : ''}
     </div>
     <label class="field"><span class="field__label">Biografia</span>
       <textarea class="textarea" name="bio" maxlength="500" style="min-height:90px" placeholder="Conte o que você costuma jogar">${esc(u.bio || '')}</textarea>
@@ -671,6 +692,11 @@ export function bindSettings() {
     const file = input.files?.[0];
     $('#avatar-name').textContent = file ? file.name : 'Nenhum arquivo';
   });
+  const bannerInput = $('#banner-input');
+  bannerInput?.addEventListener('change', () => {
+    const file = bannerInput.files?.[0];
+    $('#banner-name').textContent = file ? file.name : 'Nenhum arquivo';
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(form);
@@ -678,8 +704,9 @@ export function bindSettings() {
     button.disabled = true;
     button.textContent = 'Salvando…';
     try {
-      const file = data.get('avatar');
-      if (file && file.size) {
+      for (const [field, endpoint] of [['avatar', '/profile/avatar'], ['banner', '/profile/banner']]) {
+        const file = data.get(field);
+        if (!file || !file.size) continue;
         if (file.size > 2 * 1024 * 1024) throw new Error('A imagem deve ter até 2 MB.');
         const image = await new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -687,7 +714,7 @@ export function bindSettings() {
           reader.onerror = reject;
           reader.readAsDataURL(file);
         });
-        await send('/profile/avatar', 'POST', { image });
+        await send(endpoint, 'POST', { image });
       }
       await send('/profile', 'POST', { bio: data.get('bio'), location: data.get('location') });
       const { user } = await get('/session', 0);
@@ -701,5 +728,29 @@ export function bindSettings() {
       button.disabled = false;
       button.textContent = 'Salvar alterações';
     }
+  });
+}
+
+
+export async function connectionsSheet(id, type) {
+  const people = await get(`/users/${id}/connections?type=${type}`, 5000);
+  const title = type === 'following' ? 'Seguindo' : 'Seguidores';
+  sheet(`<div class="sheet__head"><h2 class="sheet__title">${title}</h2><button class="icon-btn" data-sheet-close aria-label="Fechar">${icon('close')}</button></div>
+    ${people.length
+      ? people.map((person) => `<a class="listrow" href="/perfil/${person.id}" data-sheet-close>
+          ${avatar({ id: person.id, username: person.username, has_avatar: person.has_avatar }, 'avatar--sm')}
+          <div><div class="listrow__title">${esc(person.username)}</div></div>
+        </a>`).join('')
+      : '<p class="muted" style="font-size:12px">Ninguém por aqui ainda.</p>'}`, {
+    onMount: (panel, close) => {
+      panel.querySelectorAll('a[data-sheet-close]').forEach((link) => {
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          const href = link.getAttribute('href');
+          close();
+          location.assign(href);
+        });
+      });
+    },
   });
 }

@@ -287,6 +287,12 @@ def _search_index(conn):
         pass
 
 
+def _profile_banner(conn):
+    """Cada perfil pode ter uma imagem de capa própria."""
+    if not _has_column(conn, 'users', 'banner'):
+        conn.execute('ALTER TABLE users ADD COLUMN banner BLOB')
+
+
 def _game_platforms(conn):
     """Plataformas deixam de ser um mapa fixo no código."""
     if not _has_column(conn, 'films', 'platforms'):
@@ -305,6 +311,7 @@ MIGRATIONS = [
     ('0004_interaction_timestamps', _interaction_timestamps),
     ('0005_search_index', _search_index),
     ('0006_game_platforms', _game_platforms),
+    ('0007_profile_banner', _profile_banner),
 ]
 
 

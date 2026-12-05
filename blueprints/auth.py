@@ -23,7 +23,7 @@ EMAIL = re.compile(r'[^@\s]+@[^@\s]+\.[^@\s]+')
 @bp.route('/api/session')
 def current():
     user = db.one(
-        'SELECT id, username, email, bio, location, avatar IS NOT NULL has_avatar FROM users WHERE id=?',
+        'SELECT id, username, email, bio, location, avatar IS NOT NULL has_avatar, banner IS NOT NULL has_banner FROM users WHERE id=?',
         (session.get('uid', 0),),
     )
     return jsonify(user=user)

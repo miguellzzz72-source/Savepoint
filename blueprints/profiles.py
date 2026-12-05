@@ -13,7 +13,7 @@ bp = Blueprint('profiles', __name__)
 def profile(user_id):
     uid = current_user_id()
     user = db.one(
-        'SELECT id, username, bio, location, created, avatar IS NOT NULL has_avatar FROM users WHERE id=?',
+        'SELECT id, username, bio, location, created, avatar IS NOT NULL has_avatar, banner IS NOT NULL has_banner FROM users WHERE id=?',
         (user_id,),
     )
     if not user:
@@ -23,11 +23,12 @@ def profile(user_id):
         """SELECT count(CASE WHEN watched=1 THEN 1 END) watched,
                   count(CASE WHEN review != '' THEN 1 END) reviews,
                   count(CASE WHEN watchlist=1 THEN 1 END) watchlist,
+                  (SELECT count(*) FROM lists WHERE user_id=?) lists,
                   count(CASE WHEN watched=1
                              AND substr(COALESCE(watched_date, updated),1,4)=strftime('%Y','now')
                              THEN 1 END) this_year
            FROM entries WHERE user_id=? AND (public=1 OR user_id=?)""",
-        (user_id, uid),
+        (user_id, user_id, uid),
     )
     user['followers'] = db.scalar('SELECT count(*) FROM follows WHERE following=?', (user_id,), 0)
     user['following'] = db.scalar('SELECT count(*) FROM follows WHERE follower=?', (user_id,), 0)
