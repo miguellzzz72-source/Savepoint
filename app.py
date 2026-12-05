@@ -16,6 +16,24 @@ from blueprints import auth as auth_routes
 from blueprints import catalog, library, lists, pages, profiles, social
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_dotenv():
+    """Carrega .env simples (CHAVE=valor) sem dependências externas."""
+    path = os.path.join(BASE_DIR, '.env')
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding='utf-8') as handle:
+        for line in handle:
+            line = line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, value = line.split('=', 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"\''))
+
+
+load_dotenv()
+
 DB = os.environ.get('DATABASE_PATH', os.path.join(BASE_DIR, 'savepoint.db'))
 
 DEV_SECRET = 'development-only-change-me'
