@@ -1,0 +1,57 @@
+"""Catálogo editorial inicial e metadados de plataforma.
+
+Cada jogo é uma tupla de 11 campos, na ordem da tabela `films`:
+id, title, original, year, poster, backdrop, studio, genre, runtime, synopsis, rating.
+"""
+
+FILMS = [
+    (1, 'Elden Ring', 'Elden Ring', 2022, '/steam/1245620/library_600x900.jpg', '/steam/1245620/library_hero.jpg', 'FromSoftware', 'RPG', 0, 'Explore as Terras Intermédias, enfrente semideuses e descubra os mistérios do Círculo Prístino.', 0.0),
+    (2, 'Stardew Valley', 'Stardew Valley', 2016, '/steam/413150/library_600x900.jpg', '/steam/413150/library_hero.jpg', 'ConcernedApe', 'Simulação', 0, 'Herde uma antiga fazenda, cultive a terra e construa uma nova vida em Pelican Town.', 0.0),
+    (3, 'The Witcher 3: Wild Hunt', 'The Witcher 3: Wild Hunt', 2015, '/steam/292030/library_600x900.jpg', '/steam/292030/library_hero.jpg', 'CD Projekt Red', 'RPG', 0, 'Acompanhe Geralt de Rívia em uma jornada por um mundo aberto repleto de histórias e monstros.', 0.0),
+    (4, 'Hades', 'Hades', 2020, '/steam/1145360/library_600x900.jpg', '/steam/1145360/library_hero.jpg', 'Supergiant Games', 'Ação', 0, 'Desafie o deus dos mortos enquanto luta para escapar do Submundo em uma aventura roguelike.', 0.0),
+    (5, 'Hollow Knight', 'Hollow Knight', 2017, '/steam/367520/library_600x900.jpg', '/steam/367520/library_hero.jpg', 'Team Cherry', 'Aventura', 0, 'Explore as profundezas de Hallownest, um reino subterrâneo cheio de segredos e desafios.', 0.0),
+    (6, 'Baldur’s Gate 3', "Baldur's Gate 3", 2023, '/steam/1086940/library_600x900.jpg', '/steam/1086940/library_hero.jpg', 'Larian Studios', 'RPG', 0, 'Reúna seu grupo e volte aos Reinos Esquecidos em uma aventura de escolhas e consequências.', 0.0),
+    (7, 'Red Dead Redemption 2', 'Red Dead Redemption 2', 2019, '/steam/1174180/library_600x900.jpg', '/steam/1174180/library_hero.jpg', 'Rockstar Games', 'Aventura', 0, 'Viva a história de Arthur Morgan e da gangue Van der Linde no fim da era do Velho Oeste.', 0.0),
+    (8, 'Celeste', 'Celeste', 2018, '/steam/504230/library_600x900.jpg', '/steam/504230/library_hero.jpg', 'Maddy Makes Games', 'Plataforma', 0, 'Ajude Madeline a enfrentar seus medos enquanto escala a montanha Celeste.', 0.0),
+    (9, 'Portal 2', 'Portal 2', 2011, '/steam/620/library_600x900.jpg', '/steam/620/library_hero.jpg', 'Valve', 'Quebra-cabeça', 0, 'Resolva desafios usando portais em uma aventura pelo laboratório Aperture Science.', 0.0),
+    (10, 'Cyberpunk 2077', 'Cyberpunk 2077', 2020, '/steam/1091500/library_600x900.jpg', '/steam/1091500/library_hero.jpg', 'CD Projekt Red', 'RPG', 0, 'Torne-se um mercenário em Night City, uma metrópole obcecada por poder e tecnologia.', 0.0),
+    (11, 'Undertale', 'Undertale', 2015, '/steam/391540/library_600x900.jpg', '/steam/391540/library_hero.jpg', 'Toby Fox', 'RPG', 0, 'Explore o subterrâneo e descubra um mundo onde ninguém precisa morrer.', 0.0),
+    (12, 'Sekiro: Shadows Die Twice', 'Sekiro: Shadows Die Twice', 2019, '/steam/814380/library_600x900.jpg', '/steam/814380/library_hero.jpg', 'FromSoftware', 'Ação', 0, 'Trace seu caminho de vingança em uma versão fantástica do Japão do período Sengoku.', 0.0),
+    (13, 'The Sims 4', 'The Sims 4', 2014, '/steam/1222670/library_600x900.jpg', '/steam/1222670/library_hero.jpg', 'Maxis', 'Simulação', 0, 'Crie Sims únicos, construa casas e conte as histórias que imaginar.', 0.0),
+    (14, 'Horizon Zero Dawn', 'Horizon Zero Dawn', 2020, '/steam/1151640/library_600x900.jpg', '/steam/1151640/library_hero.jpg', 'Guerrilla Games', 'Aventura', 0, 'Acompanhe Aloy em um mundo selvagem dominado por máquinas misteriosas.', 0.0),
+    (15, 'Grand Theft Auto V', 'Grand Theft Auto V', 2015, '/steam/271590/library_600x900.jpg', '/steam/271590/library_hero.jpg', 'Rockstar Games', 'Ação', 0, 'Explore Los Santos e acompanhe três protagonistas em uma história de crimes e ambição.', 0.0),
+    (16, 'Factorio', 'Factorio', 2020, '/steam/427520/library_600x900.jpg', '/steam/427520/library_hero.jpg', 'Wube Software', 'Estratégia', 0, 'Construa, automatize e defenda fábricas em um planeta alienígena.', 0.0),
+]
+
+# Plataformas por id, para os registros anteriores à coluna `films.platforms`.
+PLATFORMS = {
+    1: 'PC · PlayStation · Xbox',
+    2: 'PC · PlayStation · Xbox · Nintendo Switch · Mobile',
+    3: 'PC · PlayStation · Xbox · Nintendo Switch',
+    4: 'PC · PlayStation · Xbox · Nintendo Switch · Mobile',
+    5: 'PC · PlayStation · Xbox · Nintendo Switch',
+    6: 'PC · PlayStation · Xbox · macOS',
+    7: 'PC · PlayStation · Xbox',
+    8: 'PC · PlayStation · Xbox · Nintendo Switch',
+    9: 'PC · PlayStation · Xbox · Nintendo Switch',
+    10: 'PC · PlayStation · Xbox',
+    11: 'PC · PlayStation · Xbox · Nintendo Switch',
+    12: 'PC · PlayStation · Xbox',
+    13: 'PC · PlayStation · Xbox',
+    14: 'PC · PlayStation',
+    15: 'PC · PlayStation · Xbox',
+    16: 'PC · Nintendo Switch',
+}
+
+EDITORIAL_USER = {
+    "username": "savepoint.editorial",
+    "email": "editorial@savepoint.invalid",
+    "password": "!",
+    "bio": "Seleções editoriais do Savepoint.",
+}
+
+EDITORIAL_LISTS = [
+    ('Mundos para se perder', 'Grandes aventuras e mundos para explorar.', [1, 3, 6, 7]),
+    ('Indies para amar', 'Jogos independentes que deixam sua marca.', [4, 5, 8, 11]),
+    ('Para jogar sem pressa', 'Jogos para voltar sempre que quiser.', [2, 13, 16, 9]),
+]

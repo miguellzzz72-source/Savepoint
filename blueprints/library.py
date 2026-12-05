@@ -1,0 +1,219 @@
+"""Biblioteca do usuário: coleção, diário, favoritos e foto de perfil."""
+
+import base64
+import io
+from datetime import date
+
+from flask import Blueprint, Response, jsonify, request, session
+from PIL import Image, UnidentifiedImageError
+
+import db
+from common import auth, data, err, page, paginate
+
+bp = Blueprint('library', __name__)
+
+ENTRY_FIELDS = ['watched', 'watchlist', 'rating', 'review', 'watched_date', 'rewatch', 'public']
+FLAGS = ['watched', 'watchlist', 'rewatch', 'public']
+
+
+def _film_exists(film_id):
+    return bool(db.one('SELECT id FROM films WHERE id=?', (film_id,)))
+
+
+@bp.route('/api/entries', methods=['GET', 'POST'])
+@auth
+def entries():
+    uid = session['uid']
+
+    if request.method == 'GET':
+        limit, offset = paginate(default=200, maximum=200)
+        items = db.rows(
+            """SELECT e.*, f.title, f.original, f.poster, f.year, f.genre, f.director
+               FROM entries e JOIN films f ON f.id=e.film_id
+               WHERE e.user_id=? ORDER BY e.updated DESC LIMIT ? OFFSET ?""",
+            (uid, limit, offset),
+        )
+        return page(items, total=db.scalar('SELECT count(*) FROM entries WHERE user_id=?', (uid,)))
+
+    payload = data()
+    film_id = payload.get('film_id')
+    if type(film_id) is not int or not _film_exists(film_id):
+        return err('Jogo não encontrado.', 404)
+
+    changes = {key: payload[key] for key in ENTRY_FIELDS if key in payload}
+    if not changes:
+        return err('Nenhuma alteração informada.')
+    if 'rating' in changes and changes['rating'] is not None:
+        if type(changes['rating']) is not int or not 1 <= changes['rating'] <= 5:
+            return err('Nota inválida.')
+    if 'review' in changes:
+        if not isinstance(changes['review'], str) or len(changes['review']) > 5000:
+            return err('Review inválida.')
+    for flag in FLAGS:
+        if flag in changes:
+            changes[flag] = int(bool(changes[flag]))
+
+    db.execute('INSERT OR IGNORE INTO entries(user_id, film_id) VALUES (?,?)', (uid, film_id))
+    db.execute(
+        'UPDATE entries SET ' + ','.join(f'{key}=?' for key in changes) + ', updated=CURRENT_TIMESTAMP '
+        'WHERE user_id=? AND film_id=?',
+        list(changes.values()) + [uid, film_id],
+    )
+    return jsonify(ok=True)
+
+
+@bp.route('/api/diary', methods=['GET', 'POST'])
+@auth
+def diary():
+    uid = session['uid']
+
+    if request.method == 'GET':
+        limit, offset = paginate(default=100, maximum=200)
+        items = db.rows(
+            """SELECT d.*, f.title, f.original, f.poster, f.year, f.genre, f.director
+               FROM diary_sessions d JOIN films f ON f.id=d.film_id
+               WHERE d.user_id=? ORDER BY d.watched_date DESC, d.id DESC LIMIT ? OFFSET ?""",
+            (uid, limit, offset),
+        )
+        return page(items, total=db.scalar('SELECT count(*) FROM diary_sessions WHERE user_id=?', (uid,)))
+
+    payload = data()
+    film_id = payload.get('film_id')
+    watched_date = payload.get('watched_date')
+    rating = payload.get('rating')
+    review = payload.get('review', '')
+
+    if type(film_id) is not int or not _film_exists(film_id):
+        return err('Jogo não encontrado.', 404)
+    try:
+        date.fromisoformat(watched_date)
+    except (ValueError, TypeError):
+        return err('Informe uma data válida.')
+    if rating is not None and (type(rating) is not int or not 1 <= rating <= 5):
+        return err('Nota inválida.')
+    if not isinstance(review, str) or len(review) > 5000:
+        return err('Review inválida.')
+
+    public = int(bool(payload.get('public', True)))
+    rewatch = int(bool(payload.get('rewatch', False)))
+
+    with db.transaction() as conn:
+        conn.execute(
+            """INSERT INTO diary_sessions(user_id, film_id, watched_date, rating, review, rewatch, public)
+               VALUES (?,?,?,?,?,?,?)""",
+            (uid, film_id, watched_date, rating, review, rewatch, public),
+        )
+        conn.execute('INSERT OR IGNORE INTO entries(user_id, film_id) VALUES (?,?)', (uid, film_id))
+        conn.execute(
+            """UPDATE entries SET watched=1, watched_date=?, rating=?, review=?, rewatch=?, public=?,
+               updated=CURRENT_TIMESTAMP WHERE user_id=? AND film_id=?""",
+            (watched_date, rating, review, rewatch, public, uid, film_id),
+        )
+    return jsonify(ok=True)
+
+
+@bp.route('/api/diary/<int:entry_id>', methods=['DELETE', 'PATCH'])
+@auth
+def remove_diary(entry_id):
+    uid = session['uid']
+    existing = db.one('SELECT * FROM diary_sessions WHERE id=? AND user_id=?', (entry_id, uid))
+    if not existing:
+        return err('Registro não encontrado.', 404)
+
+    if request.method == 'DELETE':
+        db.execute('DELETE FROM diary_sessions WHERE id=? AND user_id=?', (entry_id, uid))
+        return jsonify(ok=True)
+
+    payload = data()
+    watched_date = payload.get('watched_date')
+    rating = payload.get('rating')
+    review = payload.get('review', '')
+    try:
+        date.fromisoformat(watched_date)
+    except (TypeError, ValueError):
+        return err('Informe uma data válida.')
+    if rating is not None and (type(rating) is not int or not 1 <= rating <= 5):
+        return err('Nota inválida.')
+    if not isinstance(review, str) or len(review) > 5000:
+        return err('Review inválida.')
+
+    rewatch = int(bool(payload.get('rewatch')))
+    public = int(bool(payload.get('public', True)))
+    with db.transaction() as conn:
+        conn.execute(
+            """UPDATE diary_sessions SET watched_date=?, rating=?, review=?, rewatch=?, public=?
+               WHERE id=? AND user_id=?""",
+            (watched_date, rating, review, rewatch, public, entry_id, uid),
+        )
+        # O resumo do jogo acompanha a jogatina mais recente.
+        newest = conn.execute(
+            'SELECT id FROM diary_sessions WHERE user_id=? AND film_id=? ORDER BY id DESC LIMIT 1',
+            (uid, existing['film_id']),
+        ).fetchone()
+        if newest and newest['id'] == entry_id:
+            conn.execute(
+                """UPDATE entries SET watched_date=?, rating=?, review=?, rewatch=?, public=?,
+                   updated=CURRENT_TIMESTAMP WHERE user_id=? AND film_id=?""",
+                (watched_date, rating, review, rewatch, public, uid, existing['film_id']),
+            )
+    return jsonify(ok=True)
+
+
+@bp.route('/api/favorites/<int:film_id>', methods=['POST'])
+@auth
+def favorite(film_id):
+    uid = session['uid']
+    if not _film_exists(film_id):
+        return err('Jogo não encontrado.', 404)
+
+    with db.transaction() as conn:
+        found = conn.execute(
+            'SELECT 1 FROM favorites WHERE user_id=? AND film_id=?', (uid, film_id)
+        ).fetchone()
+        if found:
+            conn.execute('DELETE FROM favorites WHERE user_id=? AND film_id=?', (uid, film_id))
+        else:
+            count = conn.execute('SELECT count(*) FROM favorites WHERE user_id=?', (uid,)).fetchone()[0]
+            if count >= 4:
+                return err('Você pode escolher até quatro favoritos.')
+            conn.execute(
+                'INSERT INTO favorites(user_id, film_id, position) VALUES (?,?,?)', (uid, film_id, count)
+            )
+    return jsonify(ok=True)
+
+
+@bp.route('/api/users/<int:user_id>/avatar')
+def avatar(user_id):
+    with db.transaction() as conn:
+        row = conn.execute('SELECT avatar FROM users WHERE id=?', (user_id,)).fetchone()
+    if not row or not row['avatar']:
+        return err('Imagem não encontrada.', 404)
+    return Response(
+        row['avatar'],
+        mimetype='image/jpeg',
+        headers={'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff'},
+    )
+
+
+@bp.route('/api/profile/avatar', methods=['POST', 'DELETE'])
+@auth
+def update_avatar():
+    raw = None
+    if request.method == 'POST':
+        try:
+            raw = base64.b64decode(str(data().get('image', '')).split(',')[-1], validate=True)
+            if len(raw) > 2 * 1024 * 1024:
+                return err('A imagem deve ter até 2 MB.')
+            with Image.open(io.BytesIO(raw)) as image:
+                if image.width * image.height > 25_000_000:
+                    return err('Imagem muito grande.')
+                image = image.convert('RGB')
+                image.thumbnail((512, 512))
+                output = io.BytesIO()
+                image.save(output, format='JPEG', quality=85, optimize=True)
+                raw = output.getvalue()
+        except (ValueError, UnidentifiedImageError, OSError, Image.DecompressionBombError):
+            return err('Escolha uma imagem válida em JPEG, PNG ou WebP.')
+
+    db.execute('UPDATE users SET avatar=? WHERE id=?', (raw, session['uid']))
+    return jsonify(ok=True)

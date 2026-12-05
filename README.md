@@ -23,7 +23,19 @@ automaticamente). Para outra porta: `PORT=3001 python app.py`.
 ## Arquitetura
 
 ```
-app.py                 API Flask + migrações incrementais + entrega do SPA
+app.py                 fábrica da aplicação, hooks e ponto de entrada
+db.py                  conexão, consultas e migrações versionadas
+common.py              sessão, validação, limite por IP e paginação
+seed.py                catálogo editorial inicial e metadados
+blueprints/pages.py    casco do SPA, manifesto e service worker
+blueprints/auth.py     sessão, cadastro, entrada, recuperação de senha
+blueprints/catalog.py  descoberta, busca e ficha do jogo
+blueprints/library.py  coleção, diário, favoritos e avatar
+blueprints/social.py   reviews, curtidas, comentários, feed e avisos
+blueprints/lists.py    listas e curtidas de listas
+blueprints/profiles.py perfil público, edição e busca unificada
+integrations/rawg.py   cliente da RAWG e importação para o catálogo
+tools/import_rawg.py   importação em lote pela linha de comando
 static/index.html      casco único (meta tags, fontes, módulo de entrada)
 static/app.css         design system (tokens, primitivos, telas, desktop)
 static/js/core.js      estado, cliente da API com cache, ícones, primitivos
@@ -40,6 +52,29 @@ tests/test_api.py      suíte de integração da API
 - **Sem framework e sem build**: módulos ES nativos, ~1.500 linhas de JS
   organizadas por responsabilidade.
 - **Ações por delegação** (`data-act`), não `onclick` inline.
+- **Backend em blueprints** por domínio, com um módulo único de acesso ao banco.
+
+### Migrações
+
+O esquema evolui por passos numerados em `db.py`, registrados em
+`schema_migrations` e aplicados uma única vez:
+
+| Versão | O que faz |
+| --- | --- |
+| `0001_baseline` | tabelas, colunas de avatar/visibilidade e índices |
+| `0002_diary_history` | move as jogatinas antigas para o histórico |
+| `0003_editorial_seed` | catálogo inicial e listas editoriais |
+| `0004_interaction_timestamps` | data em seguidores e curtidas |
+| `0005_search_index` | índice FTS5 de título, estúdio e gênero |
+| `0006_game_platforms` | plataformas deixam de ser mapa fixo no código |
+
+Bancos criados antes deste módulo são reconhecidos e não recebem o mesmo passo
+duas vezes; rodar `init()` de novo é seguro.
+
+### Paginação
+
+Listas aceitam `limit` e `offset` e devolvem o total em `X-Total-Count`
+(`/api/reviews`, `/api/feed`, `/api/diary`, `/api/entries`, `/api/lists`).
 
 ### Rotas de tela
 
@@ -86,6 +121,13 @@ As capas vêm dos servidores públicos da Steam e dependem de rede; marcas e
 imagens pertencem aos titulares. Com `RAWG_API_KEY` configurada, a busca é
 ampliada pela API da RAWG (cache de 30 minutos no servidor, com fallback local).
 
+Para trazer catálogo em lote (idempotente, ignora o que já existe):
+
+```sh
+RAWG_API_KEY=... python tools/import_rawg.py --pages 5 --ordering -added
+RAWG_API_KEY=... python tools/import_rawg.py --query "metroidvania" --pages 2
+```
+
 ## Testes
 
 ```sh
@@ -125,7 +167,6 @@ Início**. É um aplicativo web instalável, não um app de loja.
 - Sem autenticação por terceiros, verificação de e-mail, moderação de conteúdo
   ou exclusão de conta.
 - Notificações são calculadas na leitura, não há marcação de “lida”.
-- Sem paginação: as listagens têm limite fixo.
 - Capas em hotlink da CDN da Steam; não há cópia local nem CDN própria.
 
 ## Próximas fases

@@ -3,7 +3,7 @@
 import { $, $$, esc, get, send, state, setUser, setFilms, toast, hydrateImages, closeSheet } from './core.js';
 import {
   shellMarkup, syncShell, openDrawer, closeDrawer, onboardingScreen, authScreen, bindAuth,
-  recoveryScreen, bindRecovery,
+  recoveryScreen, bindRecovery, resetScreen, bindReset,
 } from './shell.js';
 import * as screens from './screens.js';
 
@@ -18,6 +18,12 @@ const ROUTES = [
   { path: /^\/login$/, render: async () => authScreen('login'), bare: true, after: () => bindAuth('login') },
   { path: /^\/cadastro$/, render: async () => authScreen('register'), bare: true, after: () => bindAuth('register') },
   { path: /^\/recuperar$/, render: async () => recoveryScreen(), bare: true, after: () => bindRecovery() },
+  {
+    path: /^\/redefinir$/,
+    render: async () => resetScreen(new URLSearchParams(location.search).get('token') || ''),
+    bare: true,
+    after: () => bindReset(),
+  },
   { path: /^\/explorar$/, render: () => screens.explore(new URLSearchParams(location.search)), after: () => screens.bindExplore() },
   { path: /^\/jogo\/(\d+)$/, render: (id) => screens.game(id) },
   { path: /^\/review\/(\d+)$/, render: (id) => screens.review(id), after: (id) => screens.bindReview(Number(id)) },
@@ -124,6 +130,7 @@ const ACTIONS = {
     navigate('/');
   },
   'new-list': () => screens.newListSheet(),
+  'more-reviews': (el) => screens.moreReviews(el),
   'add-to-list': (el) => requireUser() && screens.addToListsSheet(Number(el.dataset.id)),
   'add-film-list': (el) => screens.addFilmToListSheet(Number(el.dataset.id)),
   'expand-synopsis': (el) => {

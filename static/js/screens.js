@@ -567,14 +567,40 @@ export async function watchlist() {
 /* Comunidade e notificações                                                  */
 /* -------------------------------------------------------------------------- */
 
+const PAGE = 30;
+let reviewOffset = 0;
+
 export async function community() {
-  const reviews = await get('/reviews', 15000);
+  const reviews = await get(`/reviews?limit=${PAGE}`, 15000);
+  reviewOffset = reviews.length;
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
     <h1 style="font-size:22px;font-weight:700">Comunidade</h1>
     ${state.user ? `<a class="btn btn--ghost btn--sm" href="/notificacoes" style="margin-left:auto">${icon('bell')}</a>` : ''}
   </div>
-  ${reviews.length ? reviews.map(reviewCard).join('') : emptyState('Nada por aqui ainda', 'As reviews da comunidade aparecem neste espaço.', `<a class="btn btn--pink btn--sm" href="/explorar">Ver jogos</a>`)}`;
+  ${reviews.length
+    ? `<div id="review-feed">${reviews.map(reviewCard).join('')}</div>
+       <div id="review-more" style="margin-top:14px">${reviews.length >= PAGE ? '<button class="btn btn--ghost btn--block" data-act="more-reviews">Carregar mais</button>' : ''}</div>`
+    : emptyState('Nada por aqui ainda', 'As reviews da comunidade aparecem neste espaço.', `<a class="btn btn--pink btn--sm" href="/explorar">Ver jogos</a>`)}`;
+}
+
+export async function moreReviews(button) {
+  button.disabled = true;
+  button.textContent = 'Carregando…';
+  try {
+    const next = await get(`/reviews?limit=${PAGE}&offset=${reviewOffset}`, 0);
+    reviewOffset += next.length;
+    $('#review-feed')?.insertAdjacentHTML('beforeend', next.map(reviewCard).join(''));
+    if (next.length < PAGE) button.remove();
+    else {
+      button.disabled = false;
+      button.textContent = 'Carregar mais';
+    }
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
+    button.textContent = 'Carregar mais';
+  }
 }
 
 export async function notifications() {

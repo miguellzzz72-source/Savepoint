@@ -229,3 +229,42 @@ export function bindRecovery() {
     }
   });
 }
+
+export function resetScreen(token) {
+  return `<div class="auth">
+    ${authBackdrop()}
+    <div class="auth__inner">
+      <div class="auth__logo">${logo()}</div>
+      <h1 class="auth__title">Nova senha</h1>
+      <p class="auth__sub">Escolha uma senha nova para entrar na sua conta.</p>
+      <form id="reset-form">
+        <input type="hidden" name="token" value="${esc(token)}">
+        <label class="field"><span class="field__label">Nova senha</span>
+          <div class="input-group">${icon('lock')}<input class="input" name="password" type="password" minlength="8" required placeholder="mínimo 8 caracteres" autocomplete="new-password"></div></label>
+        <p class="form-error" id="auth-error" hidden></p>
+        <button class="btn btn--pink btn--block" type="submit">Salvar senha</button>
+      </form>
+      <p class="auth__switch"><a href="/login">Voltar para o login</a></p>
+    </div>
+  </div>`;
+}
+
+export function bindReset() {
+  const form = $('#reset-form');
+  if (!form) return;
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+      await send('/password/reset', 'POST', Object.fromEntries(new FormData(form)));
+      toast('Senha atualizada.');
+      location.assign('/login');
+    } catch (error) {
+      const box = $('#auth-error');
+      box.textContent = error.message;
+      box.hidden = false;
+      button.disabled = false;
+    }
+  });
+}

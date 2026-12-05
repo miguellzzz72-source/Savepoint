@@ -2,6 +2,7 @@ import os, sys, tempfile, unittest
 from unittest.mock import patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import app as savepoint
+from integrations import rawg as rawg_module
 
 class SavepointTest(unittest.TestCase):
  def setUp(self):
@@ -37,9 +38,9 @@ class SavepointTest(unittest.TestCase):
   self.assertEqual([x['id'] for x in self.a.get(f'/api/lists/{lid}').json['films']],[2,1]);self.assertEqual(self.b.get(f'/api/lists/{lid}').status_code,404)
  def test_rawg_search_and_fallback(self):
   game={'id':12345,'title':'Jogo Remoto','original_title':'Remote Game','release_date':'2025-02-10','poster_path':'https://media.rawg.io/test.jpg','overview':'Descrição','vote_average':7.0}
-  with patch.dict(os.environ,{'RAWG_API_KEY':'test'}),patch.object(savepoint,'rawg',return_value={'results':[game]}):
+  with patch.dict(os.environ,{'RAWG_API_KEY':'test'}),patch.object(rawg_module,'request',return_value={'results':[game]}):
    self.assertEqual(self.a.get('/api/films?q=Remoto').json[0]['id'],1012345)
-  with patch.dict(os.environ,{'RAWG_API_KEY':'test'}),patch.object(savepoint,'rawg',return_value=None):self.assertEqual(self.a.get('/api/films?q=Hades').json[0]['title'],'Hades')
+  with patch.dict(os.environ,{'RAWG_API_KEY':'test'}),patch.object(rawg_module,'request',return_value=None):self.assertEqual(self.a.get('/api/films?q=Hades').json[0]['title'],'Hades')
  def test_notifications_and_stats(self):
   from datetime import date
   self.post(self.b,'/api/follow/'+str(self.user1),{})
@@ -56,6 +57,18 @@ class SavepointTest(unittest.TestCase):
   shell=self.a.get('/jogo/1');self.assertEqual(shell.status_code,200);self.assertIn(b'id="app"',shell.data)
   self.assertEqual(self.a.get('/api/nao-existe').status_code,404)
   self.assertEqual(self.a.get('/static/app.css').status_code,200)
+ def test_search_index_and_pagination(self):
+  self.assertEqual(self.a.get('/api/films?q=supergiant').json[0]['title'],'Hades')
+  self.assertEqual(self.a.get('/api/films?q=elden').json[0]['id'],1)
+  self.post(self.a,'/api/diary',{'film_id':1,'watched_date':'2026-01-01','review':'um','rating':4,'public':True})
+  self.post(self.a,'/api/diary',{'film_id':2,'watched_date':'2026-01-02','review':'dois','rating':5,'public':True})
+  page=self.a.get('/api/reviews?limit=1&offset=1')
+  self.assertEqual(len(page.json),1);self.assertEqual(page.headers['X-Total-Count'],'2')
+  self.assertEqual(len(self.a.get('/api/reviews?limit=1').json),1)
+ def test_migrations_are_idempotent(self):
+  savepoint.init();savepoint.init()
+  self.assertEqual(len(self.a.get('/api/films').json),16)
+  self.assertEqual(len(self.a.get('/api/lists').json),3)
  def test_security(self):
   self.assertEqual(self.a.post('/api/profile',json={'bio':'x'},headers={'Origin':'https://evil.example'}).status_code,403)
   cookie=self.a.get_cookie('savepoint_session').value;self.post(self.a,'/api/auth/logout',{});self.a.set_cookie('savepoint_session',cookie)

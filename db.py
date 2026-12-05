@@ -1,0 +1,329 @@
+"""Conexão SQLite, consultas e migrações versionadas.
+
+Cada migração é aplicada uma única vez e registrada em `schema_migrations`.
+Bancos criados antes deste módulo (com a tabela legada `migrations`) são
+reconhecidos e não recebem o mesmo passo duas vezes.
+"""
+
+import os
+import sqlite3
+from contextlib import closing, contextmanager
+
+import seed
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_PATH = os.path.join(BASE_DIR, 'savepoint.db')
+
+_path = os.environ.get('DATABASE_PATH', DEFAULT_PATH)
+
+
+def configure(path):
+    """Define o arquivo do banco (usado pelos testes e pelo entrypoint)."""
+    global _path
+    _path = path
+
+
+def database_path():
+    return _path
+
+
+def connect():
+    conn = sqlite3.connect(_path, timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute('PRAGMA foreign_keys=ON')
+    conn.execute('PRAGMA busy_timeout=10000')
+    return conn
+
+
+@contextmanager
+def transaction():
+    """Conexão com commit no sucesso, rollback no erro e fechamento garantido."""
+    conn = connect()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def rows(sql, args=()):
+    with closing(connect()) as conn:
+        return [dict(row) for row in conn.execute(sql, args).fetchall()]
+
+
+def one(sql, args=()):
+    result = rows(sql, args)
+    return result[0] if result else None
+
+
+def scalar(sql, args=(), default=None):
+    with closing(connect()) as conn:
+        row = conn.execute(sql, args).fetchone()
+        return row[0] if row and row[0] is not None else default
+
+
+def execute(sql, args=()):
+    with closing(connect()) as conn:
+        cur = conn.execute(sql, args)
+        conn.commit()
+        return cur
+
+
+# --------------------------------------------------------------------------- #
+# Esquema                                                                     #
+# --------------------------------------------------------------------------- #
+
+BASELINE = """
+CREATE TABLE IF NOT EXISTS users(
+    id INTEGER PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL COLLATE NOCASE,
+    email TEXT UNIQUE NOT NULL COLLATE NOCASE,
+    password TEXT NOT NULL,
+    bio TEXT DEFAULT '',
+    location TEXT DEFAULT '',
+    created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS films(
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    original TEXT,
+    year INTEGER,
+    poster TEXT,
+    backdrop TEXT,
+    director TEXT,
+    genre TEXT,
+    runtime INTEGER,
+    synopsis TEXT,
+    rating REAL
+);
+CREATE TABLE IF NOT EXISTS entries(
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    film_id INTEGER NOT NULL REFERENCES films(id),
+    watched INTEGER DEFAULT 0,
+    watchlist INTEGER DEFAULT 0,
+    rating INTEGER CHECK(rating BETWEEN 1 AND 5),
+    review TEXT DEFAULT '',
+    watched_date TEXT,
+    rewatch INTEGER DEFAULT 0,
+    updated TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, film_id)
+);
+CREATE TABLE IF NOT EXISTS lists(
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    public INTEGER DEFAULT 1,
+    created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS list_films(
+    list_id INTEGER REFERENCES lists(id) ON DELETE CASCADE,
+    film_id INTEGER REFERENCES films(id),
+    position INTEGER DEFAULT 0,
+    PRIMARY KEY(list_id, film_id)
+);
+CREATE TABLE IF NOT EXISTS follows(
+    follower INTEGER REFERENCES users(id),
+    following INTEGER REFERENCES users(id),
+    PRIMARY KEY(follower, following),
+    CHECK(follower != following)
+);
+CREATE TABLE IF NOT EXISTS likes(
+    user_id INTEGER REFERENCES users(id),
+    entry_id INTEGER REFERENCES entries(id) ON DELETE CASCADE,
+    PRIMARY KEY(user_id, entry_id)
+);
+CREATE TABLE IF NOT EXISTS login_sessions(
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS auth_attempts(ip TEXT NOT NULL, action TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS favorites(
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    film_id INTEGER NOT NULL REFERENCES films(id),
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(user_id, film_id)
+);
+CREATE TABLE IF NOT EXISTS list_likes(
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    list_id INTEGER REFERENCES lists(id) ON DELETE CASCADE,
+    PRIMARY KEY(user_id, list_id)
+);
+CREATE TABLE IF NOT EXISTS diary_sessions(
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    film_id INTEGER NOT NULL REFERENCES films(id),
+    watched_date TEXT NOT NULL,
+    rating INTEGER CHECK(rating BETWEEN 1 AND 5),
+    review TEXT DEFAULT '',
+    rewatch INTEGER NOT NULL DEFAULT 0,
+    public INTEGER NOT NULL DEFAULT 1,
+    created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS comments(
+    id INTEGER PRIMARY KEY,
+    entry_id INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS migrations(name TEXT PRIMARY KEY);
+
+CREATE INDEX IF NOT EXISTS idx_attempts ON auth_attempts(ip, action, created);
+CREATE INDEX IF NOT EXISTS idx_diary_user_date ON diary_sessions(user_id, watched_date DESC);
+CREATE INDEX IF NOT EXISTS idx_comments_entry ON comments(entry_id);
+CREATE INDEX IF NOT EXISTS idx_entries_user ON entries(user_id);
+CREATE INDEX IF NOT EXISTS idx_entries_film ON entries(film_id);
+CREATE INDEX IF NOT EXISTS idx_entries_updated ON entries(updated DESC);
+CREATE INDEX IF NOT EXISTS idx_list_user ON lists(user_id);
+CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following);
+CREATE INDEX IF NOT EXISTS idx_likes_entry ON likes(entry_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON login_sessions(user_id);
+"""
+
+
+def _has_column(conn, table, column):
+    return any(row['name'] == column for row in conn.execute(f'PRAGMA table_info({table})'))
+
+
+def _legacy_done(conn, name):
+    try:
+        return bool(conn.execute('SELECT 1 FROM migrations WHERE name=?', (name,)).fetchone())
+    except sqlite3.OperationalError:
+        return False
+
+
+def _baseline(conn):
+    conn.executescript(BASELINE)
+    for table, column, ddl in (
+        ('users', 'avatar', 'ALTER TABLE users ADD COLUMN avatar BLOB'),
+        ('entries', 'public', 'ALTER TABLE entries ADD COLUMN public INTEGER NOT NULL DEFAULT 1'),
+    ):
+        if not _has_column(conn, table, column):
+            conn.execute(ddl)
+
+
+def _diary_history(conn):
+    """Move as jogatinas antigas de `entries` para o histórico do diário."""
+    if _legacy_done(conn, 'diary_v1'):
+        return
+    conn.execute(
+        """INSERT INTO diary_sessions(user_id, film_id, watched_date, rating, review, rewatch)
+           SELECT user_id, film_id, COALESCE(watched_date, date(updated)), rating, review, rewatch
+           FROM entries WHERE watched=1 AND (watched_date IS NOT NULL OR review != '')"""
+    )
+    conn.execute("INSERT OR IGNORE INTO migrations(name) VALUES ('diary_v1')")
+
+
+def _editorial_seed(conn):
+    """Catálogo inicial e as três listas da seleção editorial."""
+    if _legacy_done(conn, 'editorial_games_v1'):
+        return
+    conn.executemany(
+        """INSERT OR IGNORE INTO films(id, title, original, year, poster, backdrop,
+                                       director, genre, runtime, synopsis, rating)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+        seed.FILMS,
+    )
+    user = seed.EDITORIAL_USER
+    conn.execute(
+        'INSERT OR IGNORE INTO users(username, email, password, bio) VALUES (?,?,?,?)',
+        (user['username'], user['email'], user['password'], user['bio']),
+    )
+    editor = conn.execute('SELECT id FROM users WHERE username=?', (user['username'],)).fetchone()['id']
+    for title, description, ids in seed.EDITORIAL_LISTS:
+        list_id = conn.execute(
+            'INSERT INTO lists(user_id, title, description, public) VALUES (?,?,?,1)',
+            (editor, title, description),
+        ).lastrowid
+        conn.executemany(
+            'INSERT INTO list_films(list_id, film_id, position) VALUES (?,?,?)',
+            [(list_id, film_id, index) for index, film_id in enumerate(ids)],
+        )
+    conn.execute("INSERT OR IGNORE INTO migrations(name) VALUES ('editorial_games_v1')")
+
+
+def _interaction_timestamps(conn):
+    """Seguidores e curtidas passam a registrar quando aconteceram."""
+    for table in ('follows', 'likes'):
+        if not _has_column(conn, table, 'created'):
+            conn.execute(f'ALTER TABLE {table} ADD COLUMN created TEXT')
+        conn.execute(f'UPDATE {table} SET created=CURRENT_TIMESTAMP WHERE created IS NULL')
+
+
+def _search_index(conn):
+    """Índice de busca textual sobre título, estúdio e gênero."""
+    try:
+        conn.executescript(
+            """
+            CREATE VIRTUAL TABLE IF NOT EXISTS films_fts USING fts5(
+                title, original, director, genre,
+                content='films', content_rowid='id'
+            );
+            CREATE TRIGGER IF NOT EXISTS films_fts_ai AFTER INSERT ON films BEGIN
+                INSERT INTO films_fts(rowid, title, original, director, genre)
+                VALUES (new.id, new.title, new.original, new.director, new.genre);
+            END;
+            CREATE TRIGGER IF NOT EXISTS films_fts_ad AFTER DELETE ON films BEGIN
+                INSERT INTO films_fts(films_fts, rowid, title, original, director, genre)
+                VALUES ('delete', old.id, old.title, old.original, old.director, old.genre);
+            END;
+            CREATE TRIGGER IF NOT EXISTS films_fts_au AFTER UPDATE ON films BEGIN
+                INSERT INTO films_fts(films_fts, rowid, title, original, director, genre)
+                VALUES ('delete', old.id, old.title, old.original, old.director, old.genre);
+                INSERT INTO films_fts(rowid, title, original, director, genre)
+                VALUES (new.id, new.title, new.original, new.director, new.genre);
+            END;
+            """
+        )
+        conn.execute("INSERT INTO films_fts(films_fts) VALUES ('rebuild')")
+    except sqlite3.OperationalError:
+        # SQLite sem FTS5: a busca cai no LIKE.
+        pass
+
+
+def _game_platforms(conn):
+    """Plataformas deixam de ser um mapa fixo no código."""
+    if not _has_column(conn, 'films', 'platforms'):
+        conn.execute('ALTER TABLE films ADD COLUMN platforms TEXT')
+    for film_id, platforms in seed.PLATFORMS.items():
+        conn.execute(
+            'UPDATE films SET platforms=? WHERE id=? AND (platforms IS NULL OR platforms="")',
+            (platforms, film_id),
+        )
+
+
+MIGRATIONS = [
+    ('0001_baseline', _baseline),
+    ('0002_diary_history', _diary_history),
+    ('0003_editorial_seed', _editorial_seed),
+    ('0004_interaction_timestamps', _interaction_timestamps),
+    ('0005_search_index', _search_index),
+    ('0006_game_platforms', _game_platforms),
+]
+
+
+def init_db():
+    """Cria o banco se preciso e aplica as migrações pendentes."""
+    with closing(connect()) as conn:
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS schema_migrations(
+                   version TEXT PRIMARY KEY,
+                   applied_at TEXT DEFAULT CURRENT_TIMESTAMP
+               )"""
+        )
+        applied = {row[0] for row in conn.execute('SELECT version FROM schema_migrations')}
+        for version, step in MIGRATIONS:
+            if version in applied:
+                continue
+            step(conn)
+            conn.execute('INSERT INTO schema_migrations(version) VALUES (?)', (version,))
+            conn.commit()
+        conn.commit()
+    return [version for version, _ in MIGRATIONS]
