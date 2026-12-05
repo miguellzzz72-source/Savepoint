@@ -45,6 +45,15 @@ def init():
  if 'avatar' not in columns:c.execute('ALTER TABLE users ADD COLUMN avatar BLOB')
  columns={r['name'] for r in c.execute('PRAGMA table_info(entries)')}
  if 'public' not in columns:c.execute('ALTER TABLE entries ADD COLUMN public INTEGER NOT NULL DEFAULT 1')
+ # Timestamps de interação alimentam a tela de notificações.
+ columns={r['name'] for r in c.execute('PRAGMA table_info(follows)')}
+ if 'created' not in columns:
+  c.execute('ALTER TABLE follows ADD COLUMN created TEXT')
+  c.execute('UPDATE follows SET created=CURRENT_TIMESTAMP WHERE created IS NULL')
+ columns={r['name'] for r in c.execute('PRAGMA table_info(likes)')}
+ if 'created' not in columns:
+  c.execute('ALTER TABLE likes ADD COLUMN created TEXT')
+  c.execute('UPDATE likes SET created=CURRENT_TIMESTAMP WHERE created IS NULL')
  if not c.execute("SELECT 1 FROM migrations WHERE name='diary_v1'").fetchone():
   c.execute("INSERT INTO diary_sessions(user_id,film_id,watched_date,rating,review,rewatch) SELECT user_id,film_id,COALESCE(watched_date,date(updated)),rating,review,rewatch FROM entries WHERE watched=1 AND (watched_date IS NOT NULL OR review!='')")
   c.execute("INSERT INTO migrations(name) VALUES ('diary_v1')")
@@ -107,11 +116,11 @@ def internal_error(error):return err('Erro interno. Tente novamente mais tarde.'
 def too_large(error):return err('O arquivo enviado é grande demais.',413)
 
 @app.route('/')
-def index(): return send_from_directory('static','index.html')
+def index(): return send_from_directory(app.static_folder,'index.html')
 @app.route('/manifest.webmanifest')
-def manifest(): return send_from_directory('static','manifest.webmanifest',mimetype='application/manifest+json')
+def manifest(): return send_from_directory(app.static_folder,'manifest.webmanifest',mimetype='application/manifest+json')
 @app.route('/service-worker.js')
-def service_worker(): return send_from_directory('static','service-worker.js',mimetype='application/javascript')
+def service_worker(): return send_from_directory(app.static_folder,'service-worker.js',mimetype='application/javascript')
 @app.route('/api/session')
 def current():
  u=one('SELECT id,username,email,bio,location,avatar IS NOT NULL has_avatar FROM users WHERE id=?',(session.get('uid',0),)); return jsonify(user=u)
@@ -342,7 +351,7 @@ def like(eid):
  c=db(); exists=c.execute('SELECT 1 FROM likes WHERE user_id=? AND entry_id=?',(session['uid'],eid)).fetchone()
  if not c.execute('SELECT 1 FROM entries WHERE id=? AND length(review)>0 AND (public=1 OR user_id=?)',(eid,session['uid'])).fetchone():c.close();return err('Review não encontrada.',404)
  if exists:c.execute('DELETE FROM likes WHERE user_id=? AND entry_id=?',(session['uid'],eid))
- else:c.execute('INSERT INTO likes VALUES (?,?)',(session['uid'],eid))
+ else:c.execute('INSERT INTO likes(user_id,entry_id,created) VALUES (?,?,CURRENT_TIMESTAMP)',(session['uid'],eid))
  c.commit(); c.close();return jsonify(ok=True)
 @app.route('/api/lists',methods=['GET','POST'])
 def lists():
@@ -423,7 +432,7 @@ def feed():
 def profile(uid):
  u=one('SELECT id,username,bio,location,created,avatar IS NOT NULL has_avatar FROM users WHERE id=?',(uid,))
  if not u:return err('Usuário não encontrado.',404)
- u['stats']=one('SELECT count(CASE WHEN watched=1 THEN 1 END) watched,count(CASE WHEN review!="" THEN 1 END) reviews,count(CASE WHEN watchlist=1 THEN 1 END) watchlist FROM entries WHERE user_id=? AND (public=1 OR user_id=?)',(uid,session.get('uid',0)));u['followers']=one('SELECT count(*) n FROM follows WHERE following=?',(uid,))['n'];u['following']=one('SELECT count(*) n FROM follows WHERE follower=?',(uid,))['n'];u['is_following']=bool(one('SELECT 1 FROM follows WHERE follower=? AND following=?',(session.get('uid',0),uid)));u['recent']=rows('SELECT f.* FROM films f JOIN entries e ON e.film_id=f.id WHERE e.user_id=? AND e.watched=1 AND (e.public=1 OR e.user_id=?) ORDER BY e.updated DESC LIMIT 8',(uid,session.get('uid',0)));u['public_diary']=rows('SELECT d.watched_date,d.rating,d.rewatch,f.id,f.title,f.poster FROM diary_sessions d JOIN films f ON f.id=d.film_id WHERE d.user_id=? AND (d.public=1 OR d.user_id=?) ORDER BY d.watched_date DESC,d.id DESC LIMIT 8',(uid,session.get('uid',0)))
+ u['stats']=one('SELECT count(CASE WHEN watched=1 THEN 1 END) watched,count(CASE WHEN review!="" THEN 1 END) reviews,count(CASE WHEN watchlist=1 THEN 1 END) watchlist,count(CASE WHEN watched=1 AND substr(COALESCE(watched_date,updated),1,4)=strftime("%Y","now") THEN 1 END) this_year FROM entries WHERE user_id=? AND (public=1 OR user_id=?)',(uid,session.get('uid',0)));u['followers']=one('SELECT count(*) n FROM follows WHERE following=?',(uid,))['n'];u['following']=one('SELECT count(*) n FROM follows WHERE follower=?',(uid,))['n'];u['is_following']=bool(one('SELECT 1 FROM follows WHERE follower=? AND following=?',(session.get('uid',0),uid)));u['recent']=rows('SELECT f.*,e.rating user_rating,e.watched_date FROM films f JOIN entries e ON e.film_id=f.id WHERE e.user_id=? AND e.watched=1 AND (e.public=1 OR e.user_id=?) ORDER BY e.updated DESC LIMIT 8',(uid,session.get('uid',0)));u['public_diary']=rows('SELECT d.watched_date,d.rating,d.rewatch,f.id,f.title,f.poster FROM diary_sessions d JOIN films f ON f.id=d.film_id WHERE d.user_id=? AND (d.public=1 OR d.user_id=?) ORDER BY d.watched_date DESC,d.id DESC LIMIT 8',(uid,session.get('uid',0)))
  u['public_watchlist']=rows('SELECT f.* FROM entries e JOIN films f ON f.id=e.film_id WHERE e.user_id=? AND e.watchlist=1 AND (e.public=1 OR e.user_id=?) ORDER BY e.updated DESC LIMIT 8',(uid,session.get('uid',0)))
  u['favorites']=rows('SELECT f.* FROM films f JOIN favorites x ON x.film_id=f.id WHERE x.user_id=? ORDER BY x.position',(uid,))
  u['lists']=rows('SELECT id,title,description,public FROM lists WHERE user_id=? AND (public=1 OR user_id=?) ORDER BY created DESC LIMIT 8',(uid,session.get('uid',0)))
@@ -449,11 +458,31 @@ def follow(uid):
  if uid==session['uid'] or not one('SELECT id FROM users WHERE id=?',(uid,)):return err('Usuário inválido.')
  c=db();existing=c.execute('SELECT 1 FROM follows WHERE follower=? AND following=?',(session['uid'],uid)).fetchone()
  if existing:c.execute('DELETE FROM follows WHERE follower=? AND following=?',(session['uid'],uid))
- else:c.execute('INSERT INTO follows VALUES (?,?)',(session['uid'],uid))
+ else:c.execute('INSERT INTO follows(follower,following,created) VALUES (?,?,CURRENT_TIMESTAMP)',(session['uid'],uid))
  c.commit();c.close();return jsonify(ok=True)
 @app.route('/api/search')
 def search():
  q='%'+request.args.get('q','').strip()+'%'
  return jsonify(users=rows('SELECT id,username,avatar IS NOT NULL has_avatar FROM users WHERE username LIKE ? LIMIT 10',(q,)),lists=rows('SELECT id,title FROM lists WHERE public=1 AND title LIKE ? LIMIT 10',(q,)),people=[])
+
+@app.route('/api/notifications')
+@auth
+def notifications():
+ uid=session['uid'];items=[]
+ for r in rows('SELECT u.id user_id,u.username,u.avatar IS NOT NULL has_avatar,f.created at FROM follows f JOIN users u ON u.id=f.follower WHERE f.following=? ORDER BY f.created DESC LIMIT 20',(uid,)):
+  items.append(dict(type='follow',**r))
+ for r in rows('SELECT u.id user_id,u.username,u.avatar IS NOT NULL has_avatar,l.created at,f.id film_id,f.title film_title FROM likes l JOIN entries e ON e.id=l.entry_id JOIN users u ON u.id=l.user_id JOIN films f ON f.id=e.film_id WHERE e.user_id=? AND l.user_id!=? ORDER BY l.created DESC LIMIT 20',(uid,uid)):
+  items.append(dict(type='like',**r))
+ for r in rows('SELECT u.id user_id,u.username,u.avatar IS NOT NULL has_avatar,c.created at,f.id film_id,f.title film_title FROM comments c JOIN entries e ON e.id=c.entry_id JOIN users u ON u.id=c.user_id JOIN films f ON f.id=e.film_id WHERE e.user_id=? AND c.user_id!=? ORDER BY c.created DESC LIMIT 20',(uid,uid)):
+  items.append(dict(type='comment',**r))
+ for r in rows('SELECT u.id user_id,u.username,u.avatar IS NOT NULL has_avatar,e.updated at,f.id film_id,f.title film_title FROM entries e JOIN follows fo ON fo.following=e.user_id JOIN users u ON u.id=e.user_id JOIN films f ON f.id=e.film_id WHERE fo.follower=? AND e.public=1 AND e.watched=1 ORDER BY e.updated DESC LIMIT 15',(uid,)):
+  items.append(dict(type='review',**r))
+ items.sort(key=lambda x:x.get('at') or '',reverse=True)
+ return jsonify(items[:40])
+
+@app.route('/<path:path>')
+def spa(path):
+ if path.startswith('api/'): return err('Rota não encontrada.',404)
+ return send_from_directory(app.static_folder,'index.html')
 
 if __name__=='__main__': app.run(host='0.0.0.0',port=int(os.environ.get('PORT',3000)),debug=False)

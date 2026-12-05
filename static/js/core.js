@@ -1,0 +1,220 @@
+/* Núcleo: estado, acesso à API, ícones e primitivos de interface. */
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+export const esc = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* Estado global da aplicação. */
+export const state = {
+  user: null,
+  films: [],
+  filmsById: new Map(),
+  avatarVersion: 0,
+};
+
+export function setUser(user) {
+  state.user = user;
+  state.avatarVersion = Date.now();
+}
+
+export function setFilms(list) {
+  state.films = list;
+  state.filmsById = new Map(list.map((f) => [f.id, f]));
+}
+
+export const filmById = (id) => state.filmsById.get(Number(id));
+
+/* Capas: o catálogo guarda caminhos relativos da CDN da Steam. */
+export function media(path) {
+  if (!path) return '';
+  if (path.startsWith('/steam/')) return `https://cdn.cloudflare.steamstatic.com/steam/apps/${path.slice(7)}`;
+  if (/^https:\/\//.test(path)) return path;
+  return '';
+}
+
+/* -------------------------------------------------------------------------- */
+/* API                                                                        */
+/* -------------------------------------------------------------------------- */
+
+const cache = new Map();
+
+async function request(path, method, body) {
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new Error('Sem conexão com o servidor. Verifique sua internet.');
+  }
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error('Resposta inesperada do servidor.');
+  }
+  if (!response.ok) throw new Error(payload?.error || 'Não foi possível concluir a ação.');
+  return payload;
+}
+
+export function invalidate(prefix = '') {
+  for (const key of [...cache.keys()]) if (key.startsWith(prefix)) cache.delete(key);
+}
+
+export async function get(path, ttl = 20000) {
+  const hit = cache.get(path);
+  if (hit && Date.now() - hit.at < ttl) return hit.value;
+  const value = await request(path, 'GET');
+  cache.set(path, { at: Date.now(), value });
+  return value;
+}
+
+export async function send(path, method = 'POST', body = {}) {
+  const value = await request(path, method, body);
+  invalidate();
+  return value;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Ícones                                                                     */
+/* -------------------------------------------------------------------------- */
+
+const PATHS = {
+  menu: '<path d="M4 7h16M4 12h11M4 17h16"/>',
+  home: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+  bell: '<path d="M18 15V10a6 6 0 1 0-12 0v5l-1.5 2.5h15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c1.4-3.8 4.1-5.6 7.5-5.6s6.1 1.8 7.5 5.6"/>',
+  star: '<path d="m12 3.6 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.8l5.9-.8z"/>',
+  heart: '<path d="M12 20s-7.5-4.4-7.5-9.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 3.2C19.5 15.6 12 20 12 20z"/>',
+  bookmark: '<path d="M6.5 4h11v17l-5.5-4-5.5 4z"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  list: '<path d="M4 7h10M4 12h10M4 17h7"/><path d="m17 13 3 3-3 3"/>',
+  calendar: '<rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/>',
+  back: '<path d="M14.5 5 8 12l6.5 7"/>',
+  chevron: '<path d="m9.5 5 7 7-7 7"/>',
+  logout: '<path d="M15 5h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3"/><path d="M10 8.5 6 12l4 3.5M6 12h8"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  share: '<path d="M12 16V4"/><path d="m8 7.5 4-3.5 4 3.5"/><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/>',
+  edit: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/>',
+  gamepad: '<rect x="3" y="8" width="18" height="9" rx="4.5"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01"/>',
+  eye: '<path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/>',
+  trash: '<path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+};
+
+export function icon(name, cls = '') {
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`;
+}
+
+export function stars(value, cls = '') {
+  const n = Math.round(Number(value) || 0);
+  return `<span class="stars ${cls}" role="img" aria-label="${n} de 5 estrelas">${[1, 2, 3, 4, 5]
+    .map((i) => icon('star', i <= n ? '' : 'is-empty'))
+    .join('')}</span>`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Utilidades                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export function avatar(user, cls = '') {
+  const id = user.user_id ?? user.id;
+  const has = user.has_avatar;
+  const name = user.username || '?';
+  const inner = has
+    ? `<img src="/api/users/${id}/avatar?v=${state.avatarVersion}" alt="">`
+    : esc(name[0] || '?');
+  return `<span class="avatar ${cls}">${inner}</span>`;
+}
+
+export function when(value) {
+  if (!value) return '';
+  const date = new Date(String(value).replace(' ', 'T'));
+  if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+  const diff = (Date.now() - date.getTime()) / 1000;
+  if (diff < 60) return 'agora';
+  if (diff < 3600) return `${Math.floor(diff / 60)} min`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} h`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)} d`;
+  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+}
+
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+let toastTimer;
+export function toast(message) {
+  const node = $('#toast');
+  node.textContent = message;
+  node.classList.add('is-visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove('is-visible'), 2800);
+}
+
+/* Folha modal. Devolve o elemento para quem precisar montar handlers. */
+export function sheet(html, { onMount } = {}) {
+  const root = $('#sheet-root');
+  const previous = document.activeElement;
+  root.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet__shade" data-sheet-close></div>
+    <div class="sheet__panel">${html}</div>
+  </div>`;
+  const close = () => {
+    root.innerHTML = '';
+    document.removeEventListener('keydown', onKey);
+    if (previous instanceof HTMLElement) previous.focus();
+  };
+  const onKey = (event) => { if (event.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  root.querySelectorAll('[data-sheet-close]').forEach((el) => el.addEventListener('click', close));
+  onMount?.(root.querySelector('.sheet__panel'), close);
+  root.querySelector('input, textarea, button')?.focus({ preventScroll: true });
+  return close;
+}
+
+export const closeSheet = () => { $('#sheet-root').innerHTML = ''; };
+
+/* Imagens entram com fade quando carregam, evitando salto de layout. */
+export function hydrateImages(root = document) {
+  $$('img[data-fade]', root).forEach((img) => {
+    if (img.complete && img.naturalWidth) img.classList.add('is-loaded');
+    else img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
+  });
+}
+
+export function poster(film, { stars: showStars = false, title = false } = {}) {
+  const id = film.id ?? film.film_id;
+  return `<a class="poster" href="/jogo/${id}">
+    <div class="poster__img"><img data-fade loading="lazy" src="${media(film.poster)}" alt="Capa de ${esc(film.title)}"></div>
+    ${title ? `<div class="poster__title">${esc(film.title)}</div>` : ''}
+    ${showStars && (film.user_rating || film.rating) ? `<div class="poster__meta">${stars(film.user_rating || film.rating)}</div>` : ''}
+  </a>`;
+}
+
+export function reviewCard(item) {
+  return `<a class="reviewcard" href="/jogo/${item.film_id}">
+    ${avatar({ id: item.user_id, username: item.username, has_avatar: item.has_avatar }, 'avatar--sm')}
+    <div class="reviewcard__body">
+      <div class="reviewcard__top">
+        <span class="reviewcard__name">${esc(item.username)}</span>
+        ${stars(item.rating)}
+      </div>
+      <p class="reviewcard__text">${esc(item.review)}</p>
+      <div class="reviewcard__foot">
+        <span>${esc(item.title)}</span>
+        <span>·</span>
+        <span>${when(item.updated || item.created)}</span>
+      </div>
+    </div>
+    <div class="reviewcard__poster"><img data-fade loading="lazy" src="${media(item.poster)}" alt=""></div>
+  </a>`;
+}

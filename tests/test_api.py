@@ -40,6 +40,22 @@ class SavepointTest(unittest.TestCase):
   with patch.dict(os.environ,{'RAWG_API_KEY':'test'}),patch.object(savepoint,'rawg',return_value={'results':[game]}):
    self.assertEqual(self.a.get('/api/films?q=Remoto').json[0]['id'],1012345)
   with patch.dict(os.environ,{'RAWG_API_KEY':'test'}),patch.object(savepoint,'rawg',return_value=None):self.assertEqual(self.a.get('/api/films?q=Hades').json[0]['title'],'Hades')
+ def test_notifications_and_stats(self):
+  from datetime import date
+  self.post(self.b,'/api/follow/'+str(self.user1),{})
+  self.post(self.a,'/api/diary',{'film_id':1,'watched_date':date.today().isoformat(),'review':'Bom demais','rating':5,'public':True})
+  review=self.b.get('/api/reviews').json[0]
+  self.post(self.b,'/api/likes/'+str(review['id']),{})
+  self.post(self.b,'/api/reviews/'+str(review['id'])+'/comments',{'body':'Concordo'})
+  notes=self.a.get('/api/notifications').json
+  self.assertEqual({n['type'] for n in notes},{'follow','like','comment'})
+  self.assertTrue(all(n['at'] for n in notes))
+  stats=self.a.get('/api/users/'+str(self.user1)).json['stats']
+  self.assertEqual(stats['this_year'],1);self.assertEqual(stats['reviews'],1)
+ def test_spa_shell_and_api_404(self):
+  shell=self.a.get('/jogo/1');self.assertEqual(shell.status_code,200);self.assertIn(b'id="app"',shell.data)
+  self.assertEqual(self.a.get('/api/nao-existe').status_code,404)
+  self.assertEqual(self.a.get('/static/app.css').status_code,200)
  def test_security(self):
   self.assertEqual(self.a.post('/api/profile',json={'bio':'x'},headers={'Origin':'https://evil.example'}).status_code,403)
   cookie=self.a.get_cookie('savepoint_session').value;self.post(self.a,'/api/auth/logout',{});self.a.set_cookie('savepoint_session',cookie)

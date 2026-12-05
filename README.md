@@ -1,41 +1,90 @@
 # Savepoint
 
-Rede social para descobrir, avaliar, registrar e organizar jogos. A interface escura, o menu lateral, as capas, as listas e os cartões de atividade seguem a composição das referências fornecidas. O projeto anterior de cinema foi preservado separadamente.
+Rede social para registrar, avaliar e descobrir jogos. Aplicação web instalável
+(PWA), mobile-first, com casca de aplicativo no celular e sidebar no desktop.
 
 ## Como executar
 
-Requisitos: Python 3.10+ e conexão à internet para carregar as imagens.
+Requisitos: Python 3.10+ e conexão à internet para as capas (CDN da Steam).
 
 ```sh
 cd savepoint
-python3 -m venv .venv
-. .venv/bin/activate
+python -m venv .venv
+. .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 python app.py
 ```
 
-Acesse `http://localhost:3000`. O banco SQLite `savepoint.db` é criado automaticamente. `.env.example` documenta as variáveis; é necessário exportá-las, pois o aplicativo não carrega `.env` automaticamente. Para escolher outra porta, use `PORT=3001 python app.py`.
+Acesse `http://localhost:3000`. O SQLite `savepoint.db` é criado na primeira
+execução. Variáveis disponíveis em `.env.example` (o app não carrega `.env`
+automaticamente). Para outra porta: `PORT=3001 python app.py`.
 
-## Catálogo e dados
+## Arquitetura
 
-O catálogo inicial contém 16 jogos reais e três listas identificadas como **Seleção editorial**. Não há reviews, curtidas ou atividades fictícias. As capas e imagens desse catálogo vêm dos servidores públicos da Steam e dependem de rede; o ano informado para alguns títulos corresponde ao lançamento no PC. As marcas e imagens pertencem aos respectivos titulares.
+```
+app.py                 API Flask + migrações incrementais + entrega do SPA
+static/index.html      casco único (meta tags, fontes, módulo de entrada)
+static/app.css         design system (tokens, primitivos, telas, desktop)
+static/js/core.js      estado, cliente da API com cache, ícones, primitivos
+static/js/shell.js     sidebar, barra superior, abas, entrada e cadastro
+static/js/screens.js   telas e folhas modais
+static/js/app.js       roteador (History API), ações globais, boot
+tests/test_api.py      suíte de integração da API
+```
 
-Configure `RAWG_API_KEY` para ampliar a pesquisa e obter jogos populares e lançamentos pela API RAWG. A chave permanece no servidor; as respostas são normalizadas e guardadas em cache por 30 minutos. Se a API falhar ou não houver chave, o catálogo local continua disponível. O uso da RAWG requer conta, chave e conformidade com seus termos de uso. O teste automatizado usa respostas simuladas, não uma credencial real.
+- **Roteamento real** (`/jogo/1`, `/perfil/3`), não hash: o Flask devolve o
+  casco em qualquer rota não-API e o roteador do cliente assume.
+- **Estado único** em `core.js`; requisições `GET` têm cache curto e são
+  invalidadas em qualquer mutação.
+- **Sem framework e sem build**: módulos ES nativos, ~1.500 linhas de JS
+  organizadas por responsabilidade.
+- **Ações por delegação** (`data-act`), não `onclick` inline.
+
+### Rotas de tela
+
+| Rota | Tela |
+| --- | --- |
+| `/` | Início (visitante vê a apresentação) |
+| `/login`, `/cadastro`, `/recuperar` | Entrada e recuperação de senha |
+| `/explorar` | Busca e catálogo com filtro por gênero |
+| `/jogo/:id` | Ficha do jogo, notas, reviews, relacionados |
+| `/review/:id` | Compositor de review (data, nota, texto) |
+| `/perfil/:id` | Perfil, estatísticas, favoritos, histórico |
+| `/diario`, `/quero-jogar` | Registros e fila do usuário |
+| `/listas`, `/lista/:id` | Listas públicas e privadas |
+| `/comunidade`, `/notificacoes` | Reviews da comunidade e atividade |
+| `/ajustes` | Edição de perfil |
+
+### Endpoints principais
+
+`/api/session`, `/api/auth/{register,login,logout}`, `/api/discover`,
+`/api/films`, `/api/films/<id>`, `/api/entries`, `/api/diary`,
+`/api/diary/<id>`, `/api/reviews`, `/api/likes/<id>`, `/api/comments/<id>`,
+`/api/lists`, `/api/lists/<id>`, `/api/lists/<id>/like`, `/api/favorites/<id>`,
+`/api/follow/<id>`, `/api/feed`, `/api/users/<id>`, `/api/users/<id>/connections`,
+`/api/notifications`, `/api/profile`, `/api/profile/avatar`,
+`/api/password/{forgot,reset}`, `/api/search`.
 
 ## Funcionalidades
 
-- Cadastro, login, logout, sessão persistente revogável e edição de perfil com foto, biografia e localização.
-- Busca por jogos, estúdios no catálogo local, usuários e listas; detalhes, gêneros e plataformas para os jogos locais. A busca externa usa RAWG quando configurada.
-- Registrar jogo, avaliação, review, curtida e comentário; diário com múltiplas jogatinas, data, rejogada e visibilidade pública ou privada.
-- Lista “Quero jogar” com busca, filtros, ordenação e visualizações; até quatro favoritos no perfil.
-- Listas públicas ou privadas, criação, edição, curtidas, busca, adição, remoção e reordenação de jogos.
-- Seguir pessoas, visualizar perfis, conexões, atividade de seguidos e avaliações públicas.
-- Recuperação de senha mediante SMTP configurado, com token de uso único e expiração de uma hora.
+- Cadastro, login, sessão revogável no servidor, recuperação de senha por SMTP.
+- Catálogo com busca por título/estúdio, gênero e plataformas; detalhe com
+  distribuição de notas, quem já jogou, listas e jogos relacionados.
+- Diário com múltiplas jogatinas por jogo, data, nota, review, rejogada e
+  visibilidade pública ou privada.
+- Fila “Quero jogar”, até quatro favoritos no perfil, listas com ordenação.
+- Seguir pessoas, feed de atividade, curtidas, comentários e notificações
+  derivadas (novos seguidores, curtidas, comentários e reviews de quem você segue).
+- Perfil com estatísticas (jogos, jogos no ano, reviews, seguidores).
+- PWA instalável com casco em cache; a API nunca é cacheada.
 
-## Configuração de recuperação de senha
+## Catálogo
 
-Preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` e `PUBLIC_BASE_URL`; quando necessário, configure `SMTP_USER` e `SMTP_PASSWORD`. `SMTP_TLS=1` habilita STARTTLS. Sem SMTP e URL pública, o aplicativo informa que a recuperação não está configurada. O envio real não foi testado sem credenciais de provedor.
+O catálogo inicial tem 16 jogos reais e três listas de **Seleção editorial**.
+As capas vêm dos servidores públicos da Steam e dependem de rede; marcas e
+imagens pertencem aos titulares. Com `RAWG_API_KEY` configurada, a busca é
+ampliada pela API da RAWG (cache de 30 minutos no servidor, com fallback local).
 
 ## Testes
 
@@ -43,16 +92,45 @@ Preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` e `PUBLIC_BASE_URL`; quando neces
 python -m unittest discover -s tests -v
 ```
 
-Os testes automatizados cobrem catálogo, pesquisa, listas editoriais, autenticação, persistência, diário, privacidade, reviews, curtidas, comentários, seguidores, feed, listas, permissões e fallback para a API. Os fluxos de interface também foram exercitados em um navegador, incluindo viewport mobile.
+Cobrem catálogo, busca, listas editoriais, autenticação, diário, privacidade,
+reviews, curtidas, comentários, seguidores, feed, listas, notificações,
+estatísticas de perfil, rotas do SPA e fallback da API externa.
 
-## Limitações e implantação
+## Implantação
 
-O servidor de desenvolvimento não é uma implantação de produção. Configure `APP_ENV=production`, uma `SECRET_KEY` aleatória de pelo menos 32 caracteres, `COOKIE_SECURE=1`, HTTPS, banco persistente, backups e um servidor WSGI, por exemplo `gunicorn --bind 0.0.0.0:3000 app:app`. Há verificação básica de origem, cookies HttpOnly/SameSite e limite básico por IP, mas são necessárias auditoria de segurança, configuração adequada do proxy, monitoramento e testes de carga antes da publicação comercial. SQLite atende instalações pequenas; para escala, avalie PostgreSQL e migrações gerenciadas.
+O servidor embutido não é produção. Configure `APP_ENV=production`, uma
+`SECRET_KEY` aleatória com 32+ caracteres, `COOKIE_SECURE=1`, HTTPS, banco
+persistente e backups, e rode atrás de um WSGI:
 
-Não há autenticação por terceiros, moderação, notificações ou controles independentes de privacidade da lista “Quero jogar”. O resumo de avaliação/review de um jogo representa a última jogatina registrada; remover uma entrada do diário preserva esse resumo. Algumas tabelas e endpoints internos conservam os nomes `films` e `film_id` da base anterior como camada de compatibilidade; os dados e a interface desta aplicação são de jogos.
+```sh
+gunicorn --bind 0.0.0.0:3000 app:app
+```
 
-### Instalar no celular (PWA)
+Se estiver atrás de proxy reverso, ajuste `ProxyFix` para que o limite por IP
+use o cabeçalho correto. SQLite atende instalações pequenas; para escala, avalie
+PostgreSQL.
 
-Com o site publicado em HTTPS, no Android use **Adicionar à tela inicial** ou **Instalar app** no menu do Chrome. No iPhone, abra no Safari e use **Compartilhar → Adicionar à Tela de Início**. A disponibilidade e o nome das opções dependem do navegador e sistema. O PWA é um aplicativo web instalável, não um aplicativo nativo publicado na App Store/Google Play. A aplicação precisa de conexão; o service worker não armazena dados de conta ou respostas da API para uso offline.
+### Instalar no celular
 
-A tela inicial pode exibir reviews fictícias **identificadas como demonstração** quando não existem reviews reais. São apenas exemplos locais de apresentação; não são armazenados como contas nem entram nas notas ou estatísticas reais. Assim que houver reviews reais, elas aparecem em seu lugar.
+Com o site em HTTPS, no Android use **Adicionar à tela inicial** / **Instalar
+app** no Chrome. No iPhone, Safari → **Compartilhar → Adicionar à Tela de
+Início**. É um aplicativo web instalável, não um app de loja.
+
+## Limitações conhecidas
+
+- Tabelas e colunas internas ainda usam `films` / `film_id` (herança da base
+  anterior); a interface e os dados são de jogos.
+- `entries` guarda o resumo da última jogatina e `diary_sessions` guarda o
+  histórico; remover uma entrada do diário não recalcula o resumo.
+- Sem autenticação por terceiros, verificação de e-mail, moderação de conteúdo
+  ou exclusão de conta.
+- Notificações são calculadas na leitura, não há marcação de “lida”.
+- Sem paginação: as listagens têm limite fixo.
+- Capas em hotlink da CDN da Steam; não há cópia local nem CDN própria.
+
+## Próximas fases
+
+1. Backend em blueprints, migrações versionadas e paginação por cursor.
+2. Catálogo em lote (importação IGDB/RAWG) e cache de imagens.
+3. SEO por jogo (meta tags dinâmicas e renderização no servidor das fichas).
+4. Moderação, denúncia, verificação de e-mail e exclusão de conta.
