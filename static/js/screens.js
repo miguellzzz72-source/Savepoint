@@ -92,11 +92,20 @@ export async function home() {
 /* Explorar                                                                   */
 /* -------------------------------------------------------------------------- */
 
+const FILM_PAGE = 48;
+let filmOffset = 0;
+let filmTerm = '';
+let filmGenreFilter = '';
+
 export async function explore(params) {
   const query = params.get('q') || '';
   const genre = params.get('g') || '';
-  const films = await get(`/films?q=${encodeURIComponent(query)}&genre=${encodeURIComponent(genre)}`, 15000);
-  const genres = [...new Set(state.films.map((f) => f.genre).filter(Boolean))].sort();
+  const path = `/films?q=${encodeURIComponent(query)}&genre=${encodeURIComponent(genre)}&limit=${FILM_PAGE}`;
+  const [films, genreList] = await Promise.all([get(path, 15000), get('/genres', 60000)]);
+
+  filmOffset = films.length;
+  filmTerm = query;
+  filmGenreFilter = genre;
   const featured = films[0];
 
   return `
@@ -111,9 +120,9 @@ export async function explore(params) {
   </form>
   <div class="rail" style="gap:7px;margin-bottom:18px">
     <a class="chip ${genre ? '' : 'chip--pink'}" href="/explorar${query ? `?q=${encodeURIComponent(query)}` : ''}">Todos</a>
-    ${genres.map((g) => `<a class="chip ${genre === g ? 'chip--pink' : ''}" href="/explorar?g=${encodeURIComponent(g)}${query ? `&q=${encodeURIComponent(query)}` : ''}">${esc(g)}</a>`).join('')}
+    ${genreList.map((g) => `<a class="chip ${genre === g.genre ? 'chip--pink' : ''}" href="/explorar?g=${encodeURIComponent(g.genre)}${query ? `&q=${encodeURIComponent(query)}` : ''}">${esc(g.genre)} <span class="muted">${g.count}</span></a>`).join('')}
   </div>
-  ${featured && !query ? `<a class="spotlight" href="/jogo/${featured.id}">
+  ${featured && !query && !genre ? `<a class="spotlight" href="/jogo/${featured.id}">
       <img data-fade src="${media(featured.backdrop || featured.poster)}" alt="">
       <div class="spotlight__shade"></div>
       <div class="spotlight__body">
@@ -122,11 +131,33 @@ export async function explore(params) {
       </div>
     </a>` : ''}
   <section class="section">
-    ${sectionHead(query || genre ? `${films.length} resultado${films.length === 1 ? '' : 's'}` : 'Catálogo completo', '')}
+    ${sectionHead(query || genre ? 'Resultados' : 'Catálogo completo', '')}
     ${films.length
-      ? `<div class="grid-4">${films.map((f) => poster(f, { title: true })).join('')}</div>`
+      ? `<div class="grid-4" id="film-results">${films.map((f) => poster(f, { title: true })).join('')}</div>
+         <div id="film-more" style="margin-top:16px">${films.length >= FILM_PAGE ? '<button class="btn btn--ghost btn--block" data-act="more-films">Carregar mais jogos</button>' : ''}</div>`
       : emptyState('Nada encontrado', 'Tente outro título, estúdio ou gênero.')}
   </section>`;
+}
+
+export async function moreFilms(button) {
+  button.disabled = true;
+  button.textContent = 'Carregando…';
+  try {
+    const path = `/films?q=${encodeURIComponent(filmTerm)}&genre=${encodeURIComponent(filmGenreFilter)}`
+      + `&limit=${FILM_PAGE}&offset=${filmOffset}`;
+    const next = await get(path, 0);
+    filmOffset += next.length;
+    $('#film-results')?.insertAdjacentHTML('beforeend', next.map((f) => poster(f, { title: true })).join(''));
+    if (next.length < FILM_PAGE) button.remove();
+    else {
+      button.disabled = false;
+      button.textContent = 'Carregar mais jogos';
+    }
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
+    button.textContent = 'Carregar mais jogos';
+  }
 }
 
 export function bindExplore() {

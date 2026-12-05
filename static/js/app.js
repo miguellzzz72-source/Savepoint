@@ -131,6 +131,7 @@ const ACTIONS = {
   },
   'new-list': () => screens.newListSheet(),
   'more-reviews': (el) => screens.moreReviews(el),
+  'more-films': (el) => screens.moreFilms(el),
   'edit-profile': () => navigate('/ajustes'),
   'edit-banner': () => navigate('/ajustes'),
   connections: (el) => screens.connectionsSheet(Number(el.dataset.id), el.dataset.type),

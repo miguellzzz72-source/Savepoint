@@ -81,6 +81,10 @@ class SavepointTest(unittest.TestCase):
   self.assertEqual(self.a.get(f'/api/users/{self.user1}/banner').status_code,200)
   r=self.a.delete('/api/profile/banner'); self.assertLess(r.status_code,300,r.data)
   self.assertFalse(self.a.get('/api/session').json['user']['has_banner'])
+ def test_genres_endpoint(self):
+  genres=self.a.get('/api/genres').json
+  self.assertTrue(any(g['genre']=='RPG' for g in genres))
+  self.assertTrue(all(g['count']>0 for g in genres))
  def test_security(self):
   self.assertEqual(self.a.post('/api/profile',json={'bio':'x'},headers={'Origin':'https://evil.example'}).status_code,403)
   cookie=self.a.get_cookie('savepoint_session').value;self.post(self.a,'/api/auth/logout',{});self.a.set_cookie('savepoint_session',cookie)

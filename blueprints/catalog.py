@@ -56,6 +56,16 @@ def discover():
     return jsonify(recommendations=recommendations, trending=trending, popular=popular, recent=recent)
 
 
+@bp.route('/api/genres')
+def genres():
+    """Gêneros presentes no catálogo, com contagem, para os filtros da interface."""
+    return jsonify(db.rows(
+        """SELECT genre, count(*) count FROM films
+           WHERE genre IS NOT NULL AND genre != ''
+           GROUP BY genre ORDER BY count DESC, genre LIMIT 100"""
+    ))
+
+
 @bp.route('/api/films')
 def films():
     term = request.args.get('q', '').strip()
