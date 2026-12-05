@@ -1,0 +1,4 @@
+Flask>=3.0,<4
+
+Pillow>=10,<12
+gunicorn>=22,<24

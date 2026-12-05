@@ -1,0 +1,47 @@
+import os, sys, tempfile, unittest
+from unittest.mock import patch
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+import app as savepoint
+
+class SavepointTest(unittest.TestCase):
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory(); savepoint.DB=os.path.join(self.tmp.name,'test.db');savepoint.init()
+  self.a=savepoint.app.test_client();self.b=savepoint.app.test_client()
+  self.uid1=self.post(self.a,'/api/auth/register',{'username':'alice','email':'alice@example.com','password':'password123'})
+  self.user1=self.a.get('/api/session').json['user']['id']
+  self.post(self.b,'/api/auth/register',{'username':'bruno','email':'bruno@example.com','password':'password123'})
+  self.user2=self.b.get('/api/session').json['user']['id']
+ def tearDown(self): self.tmp.cleanup()
+ def post(self,client,path,body):
+  r=client.post(path,json=body);self.assertLess(r.status_code,300,(path,r.data));return r.json
+ def test_catalog_and_editorial_lists(self):
+  films=self.a.get('/api/films').json;self.assertEqual(films[0]['title'],'Elden Ring');self.assertEqual(len(films),16)
+  self.assertEqual(self.a.get('/api/films?q=Hades').json[0]['title'],'Hades')
+  lists=self.a.get('/api/lists').json;self.assertEqual(len(lists),3);self.assertTrue(all(x['username']=='savepoint.editorial' for x in lists))
+  self.assertIn('PC',self.a.get('/api/films/1').json['platforms'])
+ def test_diary_review_watchlist_and_privacy(self):
+  self.post(self.a,'/api/entries',{'film_id':1,'watchlist':True,'rating':4})
+  self.post(self.a,'/api/diary',{'film_id':1,'watched_date':'2026-01-01','review':'Muito bom','rating':5,'public':True})
+  self.post(self.a,'/api/diary',{'film_id':1,'watched_date':'2026-02-01','review':'Privado','rating':4,'public':False,'rewatch':True})
+  self.assertEqual(len(self.a.get('/api/diary').json),2);self.assertEqual(self.b.get('/api/reviews').json,[])
+  self.assertEqual(len(self.b.get('/api/users/'+str(self.user1)).json['public_diary']),1)
+  self.post(self.a,'/api/auth/logout',{});self.post(self.a,'/api/auth/login',{'login':'alice','password':'password123'})
+  self.assertTrue(self.a.get('/api/entries').json[0]['watchlist'])
+ def test_lists_and_social(self):
+  self.post(self.a,'/api/follow/'+str(self.user2),{})
+  self.post(self.b,'/api/diary',{'film_id':1,'watched_date':'2026-03-01','review':'Jogo incrível','rating':5,'public':True})
+  self.assertEqual(len(self.a.get('/api/feed').json),1);review=self.a.get('/api/reviews').json[0]
+  self.post(self.a,'/api/likes/'+str(review['id']),{});self.post(self.a,'/api/reviews/'+str(review['id'])+'/comments',{'body':'Concordo!'})
+  lid=self.post(self.a,'/api/lists',{'title':'Favoritos','public':False})['id']
+  self.post(self.a,f'/api/lists/{lid}',{'film_id':1});self.post(self.a,f'/api/lists/{lid}',{'film_id':2});self.post(self.a,f'/api/lists/{lid}',{'order':[2,1]})
+  self.assertEqual([x['id'] for x in self.a.get(f'/api/lists/{lid}').json['films']],[2,1]);self.assertEqual(self.b.get(f'/api/lists/{lid}').status_code,404)
+ def test_rawg_search_and_fallback(self):
+  game={'id':12345,'title':'Jogo Remoto','original_title':'Remote Game','release_date':'2025-02-10','poster_path':'https://media.rawg.io/test.jpg','overview':'Descrição','vote_average':7.0}
+  with patch.dict(os.environ,{'RAWG_API_KEY':'test'}),patch.object(savepoint,'rawg',return_value={'results':[game]}):
+   self.assertEqual(self.a.get('/api/films?q=Remoto').json[0]['id'],1012345)
+  with patch.dict(os.environ,{'RAWG_API_KEY':'test'}),patch.object(savepoint,'rawg',return_value=None):self.assertEqual(self.a.get('/api/films?q=Hades').json[0]['title'],'Hades')
+ def test_security(self):
+  self.assertEqual(self.a.post('/api/profile',json={'bio':'x'},headers={'Origin':'https://evil.example'}).status_code,403)
+  cookie=self.a.get_cookie('savepoint_session').value;self.post(self.a,'/api/auth/logout',{});self.a.set_cookie('savepoint_session',cookie)
+  self.assertIsNone(self.a.get('/api/session').json['user'])
+if __name__=='__main__': unittest.main()
