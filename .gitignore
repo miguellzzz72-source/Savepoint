@@ -11,3 +11,5 @@ __pycache__/
 .env
 *.db*
 *.bak*
+server.log
+server.err
