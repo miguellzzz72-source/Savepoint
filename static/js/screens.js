@@ -616,10 +616,15 @@ export async function settings() {
     <div><div style="font-weight:700">${esc(u.username)}</div><div class="muted" style="font-size:11.5px">${esc(u.email || '')}</div></div>
   </div>
   <form id="settings-form">
-    <label class="field"><span class="field__label">Foto de perfil</span>
-      <input class="input" type="file" name="avatar" accept="image/png,image/jpeg,image/webp" style="padding:10px 14px">
+    <div class="field">
+      <span class="field__label">Foto de perfil</span>
+      <label class="file-pick">
+        <input class="sr-only" type="file" name="avatar" accept="image/png,image/jpeg,image/webp" id="avatar-input">
+        <span class="btn btn--ghost btn--sm">${icon('plus')} Escolher imagem</span>
+        <span class="file-pick__name" id="avatar-name">Nenhum arquivo</span>
+      </label>
       <span class="muted" style="font-size:10.5px">JPEG, PNG ou WebP até 2 MB.</span>
-    </label>
+    </div>
     <label class="field"><span class="field__label">Biografia</span>
       <textarea class="textarea" name="bio" maxlength="500" style="min-height:90px" placeholder="Conte o que você costuma jogar">${esc(u.bio || '')}</textarea>
     </label>
@@ -635,6 +640,11 @@ export async function settings() {
 export function bindSettings() {
   const form = $('#settings-form');
   if (!form) return;
+  const input = $('#avatar-input');
+  input?.addEventListener('change', () => {
+    const file = input.files?.[0];
+    $('#avatar-name').textContent = file ? file.name : 'Nenhum arquivo';
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(form);
