@@ -1,7 +1,7 @@
 /* Savepoint — cache do casco estático.
    A API nunca é cacheada: dados de conta e catálogo sempre vêm da rede. */
 
-const VERSION = 'savepoint-v3';
+const VERSION = 'savepoint-v4';
 const SHELL = [
   '/',
   '/static/app.css',
@@ -9,7 +9,8 @@ const SHELL = [
   '/static/js/core.js',
   '/static/js/shell.js',
   '/static/js/screens.js',
-  '/static/icon-192.png',
+  '/static/brand/mark-white.png',
+  '/static/brand/favicon-32.png',
 ];
 
 self.addEventListener('install', (event) => {

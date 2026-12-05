@@ -65,7 +65,7 @@ export function syncShell(path) {
 
   $('#topbar').innerHTML = `
     <button class="icon-btn" data-act="open-drawer" aria-label="Abrir menu">${icon('menu')}</button>
-    <a class="brand" href="/"><span class="brand__mark"><i></i><i></i><i></i></span><span class="brand__word">savepoint<span class="brand__dot">.</span></span></a>
+    <a class="brand" href="/"><img class="brand__mark" src="/static/brand/mark-white.png" alt="" width="26" height="27"><span class="brand__word">savepoint<span class="brand__dot">.</span></span></a>
     ${user
       ? `<a href="/perfil/${user.id}" aria-label="Meu perfil">${avatar({ ...user, id: user.id })}</a>`
       : `<a class="btn btn--pink btn--sm" href="/login">Entrar</a>`}`;
@@ -114,7 +114,7 @@ export function closeDrawer() {
 /* Entrada                                                                    */
 /* -------------------------------------------------------------------------- */
 
-const logo = (size = '') => `<span class="brand ${size}"><span class="brand__mark"><i></i><i></i><i></i></span><span class="brand__word">savepoint<span class="brand__dot">.</span></span></span>`;
+const logo = (size = '') => `<span class="brand ${size}"><img class="brand__mark" src="/static/brand/mark-white.png" alt="" width="26" height="27"><span class="brand__word">savepoint<span class="brand__dot">.</span></span></span>`;
 
 function authBackdrop() {
   const picks = state.films.filter((f) => f.poster).slice(0, 9);

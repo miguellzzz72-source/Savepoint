@@ -57,7 +57,7 @@ export async function home() {
   return `
   <div class="home-top">
     <button class="icon-btn" data-act="open-drawer" aria-label="Abrir menu">${icon('menu')}</button>
-    <a class="brand" href="/"><span class="brand__mark"><i></i><i></i><i></i></span><span class="brand__word">savepoint<span class="brand__dot">.</span></span></a>
+    <a class="brand" href="/"><img class="brand__mark" src="/static/brand/mark-white.png" alt="" width="26" height="27"><span class="brand__word">savepoint<span class="brand__dot">.</span></span></a>
     ${state.user
       ? `<a href="/perfil/${state.user.id}" aria-label="Meu perfil">${avatar({ ...state.user, id: state.user.id })}</a>`
       : `<a class="btn btn--pink btn--sm" href="/login">Entrar</a>`}

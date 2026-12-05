@@ -78,20 +78,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 
 .brand__mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.brand__mark i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--orange);
   display: block;
+  height: 1.35em;
+  width: auto;
 }
-.brand__mark i:nth-child(2) { background: var(--green); }
-.brand__mark i:nth-child(3) { background: var(--blue); }
 .brand__word { display: inline-flex; align-items: baseline; }
 .brand__dot { color: var(--pink); margin-left: 1px; }
 
@@ -1212,11 +1202,8 @@ body[data-shell="off"] .view {
   flex-direction: column;
   gap: 7px;
 }
-.auth__logo .brand__mark i,
-.onboard__brand .brand__mark i {
-  width: 15px;
-  height: 15px;
-}
+.auth__logo .brand__mark,
+.onboard__brand .brand__mark { height: 34px; }
 .auth__logo .brand__word,
 .onboard__brand .brand__word { letter-spacing: -.6px; }
 
@@ -1285,3 +1272,9 @@ body[data-shell="off"] .view {
 @media (min-width: 900px) {
   .grid-2 { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 }
+
+/* Marca: tamanhos por contexto */
+.auth__logo .brand,
+.onboard__brand .brand { gap: 12px; }
+.auth__logo .brand__mark,
+.onboard__brand .brand__mark { height: 56px; }
