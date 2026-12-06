@@ -42,16 +42,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Estáticos: cache primeiro, atualizando em segundo plano.
+  // Estáticos: rede primeiro, cache como rede de segurança offline.
+  // Cache-primeiro servia JS velho depois de cada alteração: os módulos são
+  // importados sem query string, então `?v=` no index não os alcançava.
   event.respondWith(
-    caches.match(request).then((hit) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) caches.open(VERSION).then((cache) => cache.put(request, response.clone()));
-          return response;
-        })
-        .catch(() => hit);
-      return hit || network;
-    }),
+    fetch(request)
+      .then((response) => {
+        if (response.ok) caches.open(VERSION).then((cache) => cache.put(request, response.clone()));
+        return response;
+      })
+      .catch(() => caches.match(request).then((hit) => hit || Response.error())),
   );
 });
