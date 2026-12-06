@@ -641,6 +641,96 @@ body[data-view="immersive"] .topbar { display: none; }
 .game-actions__row { display: flex; gap: 8px; }
 .game-actions__row > * { flex: 1; }
 
+/* Jornada do jogador: selo Metacritic, trailer, tempos e status. */
+.mc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 5px;
+  margin-left: 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+  color: #0d0d10;
+}
+.mc--good { background: #6bbf59; }
+.mc--mixed { background: #d9b64a; }
+.mc--bad { background: #d9614f; }
+
+.trailer {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, .07);
+  display: block;
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px;
+}
+.time {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid rgba(255, 255, 255, .06);
+}
+.time b { font-size: 15px; font-weight: 700; }
+.time span { font-size: 9.5px; color: var(--muted); line-height: 1.25; }
+.time i { font-size: 9px; color: var(--muted); font-style: normal; opacity: .7; }
+.time--real { border-color: rgba(243, 169, 174, .35); background: rgba(243, 169, 174, .07); }
+.time--real b { color: var(--pink); }
+
+.game-entryline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.game-entryline b { color: var(--pink); font-weight: 600; }
+
+.statusrow { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 4px; }
+
+.statusopt {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .05);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  padding: 11px 0;
+}
+.statusopt:last-child { border-bottom: 0; }
+.statusopt:hover { background: rgba(255, 255, 255, .03); }
+.statusopt.is-active .listrow__title { color: var(--pink); }
+.statusopt__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.statusopt svg { width: 16px; height: 16px; color: var(--pink); flex: 0 0 auto; }
+.statusopt__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, .18);
+}
+.statusopt__dot--playing { background: #6ba8f0; }
+.statusopt__dot--completed { background: #6bbf59; }
+.statusopt__dot--mastered { background: #c58cf0; }
+.statusopt__dot--on_hold { background: #d9b64a; }
+.statusopt__dot--dropped { background: #d9614f; }
+.statusopt__dot--backlog { background: #8a8a94; }
+
 .ratings { margin-top: 24px; }
 .ratings__head {
   display: flex;

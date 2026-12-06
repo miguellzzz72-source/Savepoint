@@ -63,3 +63,54 @@ EDITORIAL_LISTS = [
     ('Indies para amar', 'Jogos independentes que deixam sua marca.', [4, 5, 8, 11]),
     ('Para jogar sem pressa', 'Jogos para voltar sempre que quiser.', [2, 13, 16, 9]),
 ]
+
+# Nota Metacritic dos jogos curados, conferida na API da Steam.
+# The Sims 4 e Horizon Zero Dawn ficam de fora: a Steam não devolve nota para
+# eles e chutar valor seria pior do que não mostrar selo nenhum.
+METACRITIC = {
+    1: 94,   # Elden Ring
+    2: 89,   # Stardew Valley
+    3: 93,   # The Witcher 3
+    4: 93,   # Hades
+    5: 87,   # Hollow Knight
+    6: 96,   # Baldur's Gate 3
+    7: 93,   # Red Dead Redemption 2
+    8: 88,   # Celeste
+    9: 95,   # Portal 2
+    10: 86,  # Cyberpunk 2077
+    11: 92,  # Undertale
+    12: 88,  # Sekiro
+    15: 96,  # Grand Theft Auto V
+    16: 90,  # Factorio
+    17: 93,  # GTA III
+    18: 94,  # GTA Vice City
+    19: 93,  # GTA San Andreas
+}
+
+# Tempo médio para zerar, em horas: (só a história, história + extras, 100%).
+#
+# How Long to Beat não tem API pública, então estes valores são editoriais —
+# referência arredondada das médias publicadas, não leitura ao vivo. Jogos
+# importados da Steam ficam sem eles, e a ficha esconde o bloco quando falta.
+# A média das horas que os usuários registram aparece ao lado, essa sim real.
+HLTB = {
+    1: (58, 100, 133),    # Elden Ring
+    2: (52, 95, 159),     # Stardew Valley
+    3: (51, 103, 174),    # The Witcher 3
+    4: (21, 47, 93),      # Hades
+    5: (27, 41, 63),      # Hollow Knight
+    6: (68, 108, 179),    # Baldur's Gate 3
+    7: (50, 82, 175),     # Red Dead Redemption 2
+    8: (8, 15, 34),       # Celeste
+    9: (8, 11, 16),       # Portal 2
+    10: (25, 60, 104),    # Cyberpunk 2077
+    11: (7, 11, 20),      # Undertale
+    12: (30, 45, 71),     # Sekiro
+    13: (18, 45, 130),    # The Sims 4
+    14: (23, 39, 61),     # Horizon Zero Dawn
+    15: (32, 49, 84),     # Grand Theft Auto V
+    16: (42, 90, 200),    # Factorio
+    17: (12, 17, 27),     # GTA III
+    18: (12, 18, 29),     # GTA Vice City
+    19: (18, 26, 45),     # GTA San Andreas
+}

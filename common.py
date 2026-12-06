@@ -132,3 +132,40 @@ def plan_of(user_id):
 
 def favorite_limit(user_id):
     return FAVORITES_PRO if plan_of(user_id)[1] else FAVORITES_FREE
+
+
+# --------------------------------------------------------------------------- #
+# Jornada do jogador                                                          #
+# --------------------------------------------------------------------------- #
+
+# O registro nasceu como dois booleanos. Estes seis estados são a leitura que
+# falta: "abandonado" não é "não jogado", e "platinado" não é "zerado".
+STATUSES = ('playing', 'completed', 'mastered', 'dropped', 'on_hold', 'backlog')
+
+# `backlog` é o único que ainda não foi jogado; os outros cinco contam como
+# jogados em prateleiras, estatísticas e feed.
+PLAYED_STATUSES = tuple(s for s in STATUSES if s != 'backlog')
+
+MAX_HOURS = 100000
+
+
+def sync_status(changes):
+    """Mantém `status` e os dois booleanos coerentes, nos dois sentidos.
+
+    Prateleiras, estatísticas e feed já consultam `watched`/`watchlist`, então
+    as colunas antigas continuam sendo escritas — só não são mais a verdade.
+    """
+    if 'status' in changes:
+        if changes['status'] == 'backlog':
+            changes['watchlist'], changes['watched'] = 1, 0
+        else:
+            changes['watched'], changes['watchlist'] = 1, 0
+        return
+
+    # Chamada antiga, só com os booleanos: deriva o status equivalente.
+    if changes.get('watched') == 1:
+        changes['status'] = 'completed'
+    elif changes.get('watchlist') == 1:
+        changes['status'] = 'backlog'
+    elif changes.get('watched') == 0:
+        changes['status'] = None

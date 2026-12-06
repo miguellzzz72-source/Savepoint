@@ -148,8 +148,17 @@ const ACTIONS = {
     $('#synopsis')?.classList.remove('is-clamped');
     el.remove();
   },
-  watchlist: (el) => toggleEntry(el, 'watchlist'),
-  watched: (el) => toggleEntry(el, 'watched'),
+  'status-sheet': (el) => screens.statusSheet(Number(el.dataset.id)),
+  'set-status': async (el) => {
+    if (!(await requireUser())) return;
+    const status = el.dataset.status || null;
+    try {
+      await send('/entries', 'POST', { film_id: Number(el.dataset.id), status });
+      closeSheet();
+      toast(t('status.saved'));
+      render();
+    } catch (error) { toast(error.message); }
+  },
   favorite: async (el) => {
     if (!(await requireUser())) return;
     const id = Number(el.dataset.id);
@@ -242,20 +251,6 @@ async function removeImage(field) {
   } catch (error) {
     toast(error.message);
   }
-}
-
-async function toggleEntry(el, key) {
-  if (!(await requireUser())) return;
-  const id = Number(el.dataset.id);
-  const film = await get(`/films/${id}`, 0).catch(() => null);
-  const current = Boolean(film?.entry?.[key]);
-  try {
-    await send('/entries', 'POST', { film_id: id, [key]: !current });
-    toast(current
-      ? t('watchlist.removed')
-      : key === 'watchlist' ? t('watchlist.added') : t('watchlist.markedPlayed'));
-    render();
-  } catch (error) { toast(error.message); }
 }
 
 document.addEventListener('click', (event) => {

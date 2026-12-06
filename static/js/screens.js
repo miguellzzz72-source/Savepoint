@@ -51,6 +51,14 @@ const personMeta = (person) => [
   person.games ? count(person.games, 'common.games') : '',
 ].filter(Boolean).join(' · ');
 
+/* Jornada: um rótulo por estado, na ordem em que a pessoa costuma viver. */
+const STATUS_ORDER = ['playing', 'completed', 'mastered', 'on_hold', 'dropped', 'backlog'];
+const statusLabel = (status) => (status ? t(`status.${status}`) : t('status.none'));
+
+/* Nota Metacritic: faixas oficiais (75+ verde, 50–74 amarelo, abaixo disso
+ * vermelho). O app é escuro e rosa, então as cores entram dessaturadas. */
+const metaClass = (score) => (score >= 75 ? 'mc--good' : score >= 50 ? 'mc--mixed' : 'mc--bad');
+
 /* -------------------------------------------------------------------------- */
 /* Início                                                                     */
 /* -------------------------------------------------------------------------- */
@@ -290,6 +298,33 @@ export function bindExplore() {
 /* Jogo                                                                       */
 /* -------------------------------------------------------------------------- */
 
+/* Folha de status: seis estados com uma linha explicando cada um. Rótulo
+   sozinho não basta — "Pausado" e "Abandonado" se confundem com facilidade. */
+export async function statusSheet(id) {
+  const film = await get(`/films/${id}`, 30000);
+  const entry = film.entry || {};
+  const option = (key) => `<button class="listrow statusopt ${entry.status === key ? 'is-active' : ''}"
+      data-act="set-status" data-id="${id}" data-status="${key}">
+      <span class="statusopt__dot statusopt__dot--${key}"></span>
+      <span class="statusopt__text">
+        <span class="listrow__title">${t(`status.${key}`)}</span>
+        <span class="listrow__meta">${t(`status.${key}Hint`)}</span>
+      </span>
+      ${entry.status === key ? icon('check') : ''}
+    </button>`;
+
+  sheet(`<div class="sheet__head">
+      <h2 class="sheet__title">${t('status.title')}</h2>
+      <button class="icon-btn" data-sheet-close aria-label="${t('common.close')}">${icon('close')}</button>
+    </div>
+    <p class="muted" style="font-size:11px;margin:-6px 0 10px">${t('status.hint')}</p>
+    ${STATUS_ORDER.map(option).join('')}
+    ${entry.status ? `<button class="listrow statusopt" data-act="set-status" data-id="${id}" data-status="">
+      <span class="statusopt__dot"></span>
+      <span class="statusopt__text"><span class="listrow__title">${t('status.clear')}</span></span>
+    </button>` : ''}`);
+}
+
 export async function game(id) {
   const [film, reviews] = await Promise.all([get(`/films/${id}`, 30000), get(`/reviews?film_id=${id}`, 15000)]);
   const entry = film.entry || {};
@@ -309,7 +344,9 @@ export async function game(id) {
   <div class="game-head">
     <div class="game-head__poster"><img data-fade src="${media(film.poster)}" alt="${esc(t('game.coverAlt', { title: film.title }))}"></div>
     <div class="game-head__info">
-      <h1 class="game-head__title">${esc(film.title)} <span>${film.year || ''}</span></h1>
+      <h1 class="game-head__title">${esc(film.title)} <span>${film.year || ''}</span>
+        ${film.metacritic ? `<span class="mc ${metaClass(film.metacritic)}" title="${t('game.metacritic')}">${film.metacritic}</span>` : ''}
+      </h1>
       ${studio ? `<div class="game-head__studio">${esc(studio)}</div>` : ''}
       <div class="rail" style="gap:6px;margin:9px 0 0;padding:0;overflow:visible;flex-wrap:wrap">
         ${film.genre ? `<span class="chip">${esc(film.genre)}</span>` : ''}
@@ -321,23 +358,41 @@ export async function game(id) {
   <p class="game-synopsis is-clamped" id="synopsis">${esc(film.synopsis || t('game.noSynopsis'))}</p>
   <button class="link-more" data-act="expand-synopsis">${t('game.readMore')}</button>
 
+  ${film.trailer ? `<section class="section">
+    <div class="section__head"><h2 class="section__title">${t('game.trailer')}</h2></div>
+    <video class="trailer" controls preload="none" playsinline
+      poster="${media(film.backdrop || film.poster)}" src="${esc(film.trailer)}"></video>
+  </section>` : ''}
+
+  ${film.hltb_main || film.hours_avg ? `<section class="section">
+    <div class="section__head"><h2 class="section__title">${t('game.times')}</h2></div>
+    <div class="times">
+      ${film.hltb_main ? `<div class="time"><b>${film.hltb_main}h</b><span>${t('game.timeMain')}</span></div>` : ''}
+      ${film.hltb_extra ? `<div class="time"><b>${film.hltb_extra}h</b><span>${t('game.timeExtra')}</span></div>` : ''}
+      ${film.hltb_complete ? `<div class="time"><b>${film.hltb_complete}h</b><span>${t('game.timeComplete')}</span></div>` : ''}
+      ${film.hours_avg ? `<div class="time time--real"><b>${film.hours_avg}h</b><span>${t('game.hoursAvg')}</span><i>${t('game.hoursCount', { n: film.hours_count })}</i></div>` : ''}
+    </div>
+  </section>` : ''}
+
   <div class="game-actions">
     <div class="game-actions__row">
-      <button class="btn ${entry.watchlist ? 'btn--ghost' : 'btn--pink'}" data-act="watchlist" data-id="${film.id}">
-        ${entry.watchlist ? `${icon('check')} ${t('game.inList')}` : `${icon('bookmark')} ${t('game.wantToPlay')}`}
+      <button class="btn btn--pink" data-act="status-sheet" data-id="${film.id}">
+        ${icon('gamepad')} ${statusLabel(entry.status)}
       </button>
-      <button class="btn btn--ghost" data-act="watched" data-id="${film.id}" ${entry.watched ? 'style="color:var(--pink);border-color:rgba(243,169,174,.45)"' : ''}>
-        ${entry.watched ? `${icon('check')} ${t('game.played')}` : `${icon('gamepad')} ${t('game.markPlayed')}`}
-      </button>
-    </div>
-    <div class="game-actions__row">
       <button class="btn btn--ghost" data-act="favorite" data-id="${film.id}" ${film.favorite ? 'style="color:var(--pink);border-color:rgba(243,169,174,.45)"' : ''}>
         ${film.favorite ? `${icon('heart')} ${t('game.favorited')}` : `${icon('heart')} ${t('game.favorite')}`}
       </button>
+    </div>
+    <div class="game-actions__row">
       <button class="btn btn--ghost" data-act="add-to-list" data-id="${film.id}">${icon('plus')} ${t('game.list')}</button>
       <a class="btn btn--ghost" href="/review/${film.id}">${icon('edit')} ${t('game.writeReview')}</a>
       <button class="btn btn--ghost" data-act="share" aria-label="${t('profile.share')}">${icon('share')}</button>
     </div>
+    ${entry.status ? `<p class="game-entryline">
+      <b>${statusLabel(entry.status)}</b>
+      ${entry.platform ? `<span>${t('game.playedOn', { platform: esc(entry.platform) })}</span>` : ''}
+      ${entry.hours ? `<span>${t('game.loggedHours', { hours: entry.hours })}</span>` : ''}
+    </p>` : ''}
   </div>
 
   <section class="ratings">
@@ -472,6 +527,32 @@ export async function review(id) {
     </div>
 
     <form id="review-form">
+      <div class="composer__label">${t('review.status')}</div>
+      <div class="statusrow" role="radiogroup" aria-label="${t('review.status')}">
+        ${STATUS_ORDER.map((key) => `<button type="button" role="radio"
+          aria-checked="${(entry.status || 'completed') === key}"
+          class="chip ${(entry.status || 'completed') === key ? 'chip--pink' : ''}"
+          data-pick-status="${key}">${t(`status.${key}`)}</button>`).join('')}
+      </div>
+      <input type="hidden" name="status" id="status-value" value="${entry.status || 'completed'}">
+
+      <label class="composer__label" for="review-platform">${t('review.platform')}
+        <span class="muted" style="font-weight:400">· ${t('review.optional')}</span></label>
+      <input class="input" id="review-platform" name="platform" list="platform-options"
+        maxlength="40" autocomplete="off" value="${esc(entry.platform || '')}" placeholder="PC">
+      <datalist id="platform-options">
+        ${(film.platforms || '').split(' · ').filter(Boolean).map((p) => `<option value="${esc(p)}"></option>`).join('')}
+      </datalist>
+
+      <label class="composer__label" for="review-hours">${t('review.hours')}
+        <span class="muted" style="font-weight:400">· ${t('review.optional')}</span></label>
+      <div class="input-group" style="max-width:170px">
+        ${icon('clock')}
+        <input class="input" id="review-hours" name="hours" type="number" inputmode="decimal"
+          min="0" max="100000" step="0.5" value="${entry.hours ?? ''}"
+          placeholder="${t('review.hoursPlaceholder')}">
+      </div>
+
       <label class="composer__label" for="watched-date">${t('review.when')}</label>
       <div class="input-group" style="max-width:200px">
         ${icon('calendar')}
@@ -504,6 +585,19 @@ export function bindReview(filmId) {
   const form = $('#review-form');
   if (!form) return;
   const value = $('#rating-value');
+
+  // Status: uma escolha por vez, refletida nos chips e no campo escondido.
+  const statusValue = $('#status-value');
+  $$('[data-pick-status]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      statusValue.value = chip.dataset.pickStatus;
+      $$('[data-pick-status]').forEach((other) => {
+        const on = other === chip;
+        other.classList.toggle('chip--pink', on);
+        other.setAttribute('aria-checked', String(on));
+      });
+    });
+  });
   $$('.composer__star').forEach((button) => {
     button.addEventListener('click', () => {
       const n = Number(button.dataset.star);
@@ -533,6 +627,11 @@ export function bindReview(filmId) {
         review: data.review || '',
         rewatch: Boolean(data.rewatch),
         public: Boolean(data.public),
+        status: data.status || 'completed',
+        // Vazio vira null: o servidor entende como "não informado" e preserva
+        // o que já estava gravado.
+        platform: (data.platform || '').trim() || null,
+        hours: data.hours === '' || data.hours === undefined ? null : Number(data.hours),
       });
       toast(t('review.published'));
       location.assign(`/jogo/${filmId}`);
@@ -901,6 +1000,8 @@ export async function stats() {
         ${stat(totals.rated, t('stats.rated'))}
         ${stat(totals.reviews, t('stats.reviews'))}
         ${stat(totals.avg_rating ?? '—', t('stats.avgRating'))}
+        ${totals.hours ? stat(`${totals.hours}h`, t('stats.hours')) : ''}
+        ${totals.mastered ? stat(totals.mastered, t('stats.mastered')) : ''}
       </div>
       ${data.unlocked ? '' : statsLocked()}
       ${data.unlocked_by_season ? `<p class="muted" style="font-size:11px;margin-bottom:14px">${t('stats.seasonOpen')}</p>` : ''}

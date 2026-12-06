@@ -136,6 +136,15 @@ def film(film_id):
            WHERE film_id=? AND public=1 AND rating IS NOT NULL GROUP BY rating ORDER BY rating""",
         (film_id,),
     )
+    # Média das horas que as pessoas realmente registraram — essa é medida,
+    # não estimada, e fica ao lado do tempo de referência.
+    hours_row = db.one(
+        """SELECT count(*) n, round(avg(hours),1) avg FROM entries
+           WHERE film_id=? AND public=1 AND hours IS NOT NULL""",
+        (film_id,),
+    ) or {}
+    found['hours_avg'] = hours_row.get('avg')
+    found['hours_count'] = hours_row.get('n') or 0
     found['watched_by'] = db.rows(
         """SELECT u.id, u.username, u.avatar IS NOT NULL has_avatar
            FROM entries e JOIN users u ON u.id=e.user_id

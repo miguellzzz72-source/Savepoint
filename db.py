@@ -336,6 +336,49 @@ def _pro_plan(conn):
         conn.execute('ALTER TABLE users ADD COLUMN pro_until TEXT')
 
 
+def _player_journey(conn):
+    """Status, plataforma e horas no registro; trailer e tempos no jogo.
+
+    O registro nasceu como dois booleanos (`watched`/`watchlist`), que não dão
+    conta de "jogando", "abandonado" ou "platinado". A coluna `status` passa a
+    ser a verdade; `watched` e `watchlist` continuam existindo porque
+    prateleiras, estatísticas e feed já consultam os dois, e são reescritos a
+    cada gravação para não haver divergência.
+    """
+    for table, column, ddl in (
+        ('entries', 'status', 'ALTER TABLE entries ADD COLUMN status TEXT'),
+        ('entries', 'platform', 'ALTER TABLE entries ADD COLUMN platform TEXT'),
+        ('entries', 'hours', 'ALTER TABLE entries ADD COLUMN hours REAL'),
+        ('films', 'trailer', 'ALTER TABLE films ADD COLUMN trailer TEXT'),
+        ('films', 'metacritic', 'ALTER TABLE films ADD COLUMN metacritic INTEGER'),
+        ('films', 'hltb_main', 'ALTER TABLE films ADD COLUMN hltb_main REAL'),
+        ('films', 'hltb_extra', 'ALTER TABLE films ADD COLUMN hltb_extra REAL'),
+        ('films', 'hltb_complete', 'ALTER TABLE films ADD COLUMN hltb_complete REAL'),
+    ):
+        if not _has_column(conn, table, column):
+            conn.execute(ddl)
+
+    # Quem já tinha registro entra como "zerado" ou "quero jogar": são as duas
+    # leituras que o modelo antigo permitia, e inventar outra seria mentira.
+    conn.execute("UPDATE entries SET status='completed' WHERE status IS NULL AND watched=1")
+    conn.execute("UPDATE entries SET status='backlog' WHERE status IS NULL AND watched=0 AND watchlist=1")
+
+
+def _game_times(conn):
+    """Tempo médio para zerar nos jogos curados (valores editoriais)."""
+    for film_id, (main, extra, complete) in seed.HLTB.items():
+        conn.execute(
+            'UPDATE films SET hltb_main=?, hltb_extra=?, hltb_complete=? WHERE id=?',
+            (main, extra, complete, film_id),
+        )
+
+
+def _game_scores(conn):
+    """Nota Metacritic dos jogos curados, para o catálogo não depender da rede."""
+    for film_id, score in seed.METACRITIC.items():
+        conn.execute('UPDATE films SET metacritic=? WHERE id=?', (score, film_id))
+
+
 MIGRATIONS = [
     ('0001_baseline', _baseline),
     ('0002_diary_history', _diary_history),
@@ -347,6 +390,9 @@ MIGRATIONS = [
     ('0008_user_language', _user_language),
     ('0009_gta_classics', _gta_classics),
     ('0010_pro_plan', _pro_plan),
+    ('0011_player_journey', _player_journey),
+    ('0012_game_times', _game_times),
+    ('0013_game_scores', _game_scores),
 ]
 
 

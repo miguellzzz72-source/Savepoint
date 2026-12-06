@@ -43,6 +43,8 @@ CSP = (
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com; "
     "script-src 'self'; "
+    # Trailer vem em mp4 direto do CDN da Steam: sem iframe de terceiros.
+    "media-src 'self' https://cdn.cloudflare.steamstatic.com https://cdn.akamai.steamstatic.com; "
     "connect-src 'self'; "
     "frame-ancestors 'none'; "
     "base-uri 'self'; "

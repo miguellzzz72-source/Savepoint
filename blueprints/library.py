@@ -8,16 +8,49 @@ from flask import Blueprint, Response, jsonify, request, session
 from PIL import Image, UnidentifiedImageError
 
 import db
-from common import auth, data, err, favorite_limit, page, paginate
+from common import (
+    MAX_HOURS, STATUSES, auth, data, err, favorite_limit, page, paginate, sync_status,
+)
 
 bp = Blueprint('library', __name__)
 
-ENTRY_FIELDS = ['watched', 'watchlist', 'rating', 'review', 'watched_date', 'rewatch', 'public']
+ENTRY_FIELDS = [
+    'watched', 'watchlist', 'rating', 'review', 'watched_date', 'rewatch', 'public',
+    'status', 'platform', 'hours',
+]
 FLAGS = ['watched', 'watchlist', 'rewatch', 'public']
 
 
 def _film_exists(film_id):
     return bool(db.one('SELECT id FROM films WHERE id=?', (film_id,)))
+
+
+# --- validação dos campos da jornada ---------------------------------------- #
+# Devolvem (valor_limpo, erro). `None` é sempre um valor aceito: significa
+# "não informado" ou "apagar", e não deve virar erro.
+
+def _check_status(value):
+    if value is None or value in STATUSES:
+        return value, None
+    return None, 'Status inválido.'
+
+
+def _check_platform(value):
+    if value is None:
+        return None, None
+    if not isinstance(value, str) or len(value.strip()) > 40:
+        return None, 'Plataforma inválida.'
+    return (value.strip() or None), None
+
+
+def _check_hours(value):
+    if value is None:
+        return None, None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None, 'Horas inválidas.'
+    if not 0 <= value <= MAX_HOURS:
+        return None, 'Horas inválidas.'
+    return round(float(value), 1), None
 
 
 @bp.route('/api/entries', methods=['GET', 'POST'])
@@ -52,6 +85,35 @@ def entries():
     for flag in FLAGS:
         if flag in changes:
             changes[flag] = int(bool(changes[flag]))
+
+    if 'status' in changes:
+        value, error = _check_status(changes['status'])
+        if error:
+            return err(error)
+        changes['status'] = value
+        # Zerar e platinar ganham data de conclusão — mas só na primeira vez:
+        # remarcar o status não pode reescrever quando você terminou.
+        if value in ('completed', 'mastered') and not changes.get('watched_date'):
+            existing = db.one(
+                'SELECT watched_date FROM entries WHERE user_id=? AND film_id=?',
+                (uid, film_id),
+            )
+            if not existing or not existing['watched_date']:
+                changes['watched_date'] = date.today().isoformat()
+
+    if 'platform' in changes:
+        value, error = _check_platform(changes['platform'])
+        if error:
+            return err(error)
+        changes['platform'] = value
+
+    if 'hours' in changes:
+        value, error = _check_hours(changes['hours'])
+        if error:
+            return err(error)
+        changes['hours'] = value
+
+    sync_status(changes)
 
     db.execute('INSERT OR IGNORE INTO entries(user_id, film_id) VALUES (?,?)', (uid, film_id))
     db.execute(
@@ -97,6 +159,21 @@ def diary():
     public = int(bool(payload.get('public', True)))
     rewatch = int(bool(payload.get('rewatch', False)))
 
+    # Quem registra pelo diário está, por definição, jogando ou já jogou; sem
+    # status explícito o registro entra como "zerado", que é o caso comum.
+    status, error = _check_status(payload.get('status', 'completed'))
+    if error:
+        return err(error)
+    platform, error = _check_platform(payload.get('platform'))
+    if error:
+        return err(error)
+    hours, error = _check_hours(payload.get('hours'))
+    if error:
+        return err(error)
+
+    flags = {'status': status}
+    sync_status(flags)
+
     with db.transaction() as conn:
         conn.execute(
             """INSERT INTO diary_sessions(user_id, film_id, watched_date, rating, review, rewatch, public)
@@ -104,10 +181,15 @@ def diary():
             (uid, film_id, watched_date, rating, review, rewatch, public),
         )
         conn.execute('INSERT OR IGNORE INTO entries(user_id, film_id) VALUES (?,?)', (uid, film_id))
+        # COALESCE preserva plataforma e horas já registradas quando o novo
+        # registro não as informa — registrar de novo não apaga o histórico.
         conn.execute(
-            """UPDATE entries SET watched=1, watched_date=?, rating=?, review=?, rewatch=?, public=?,
+            """UPDATE entries SET watched=?, watchlist=?, status=?, watched_date=?,
+               rating=?, review=?, rewatch=?, public=?,
+               platform=COALESCE(?, platform), hours=COALESCE(?, hours),
                updated=CURRENT_TIMESTAMP WHERE user_id=? AND film_id=?""",
-            (watched_date, rating, review, rewatch, public, uid, film_id),
+            (flags['watched'], flags['watchlist'], status, watched_date,
+             rating, review, rewatch, public, platform, hours, uid, film_id),
         )
     return jsonify(ok=True)
 

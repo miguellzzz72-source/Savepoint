@@ -22,12 +22,19 @@ class SavepointTest(unittest.TestCase):
   self.assertIn('PC',self.a.get('/api/films/1').json['platforms'])
  def test_diary_review_watchlist_and_privacy(self):
   self.post(self.a,'/api/entries',{'film_id':1,'watchlist':True,'rating':4})
+  # "Quero jogar" marcado antes de registrar.
+  self.assertTrue(self.a.get('/api/entries').json[0]['watchlist'])
+  self.assertEqual(self.a.get('/api/entries').json[0]['status'],'backlog')
   self.post(self.a,'/api/diary',{'film_id':1,'watched_date':'2026-01-01','review':'Muito bom','rating':5,'public':True})
   self.post(self.a,'/api/diary',{'film_id':1,'watched_date':'2026-02-01','review':'Privado','rating':4,'public':False,'rewatch':True})
   self.assertEqual(len(self.a.get('/api/diary').json),2);self.assertEqual(self.b.get('/api/reviews').json,[])
   self.assertEqual(len(self.b.get('/api/users/'+str(self.user1)).json['public_diary']),1)
   self.post(self.a,'/api/auth/logout',{});self.post(self.a,'/api/auth/login',{'login':'alice','password':'password123'})
-  self.assertTrue(self.a.get('/api/entries').json[0]['watchlist'])
+  # Registrar tira o jogo da fila: não dá para estar no "quero jogar" e
+  # zerado ao mesmo tempo — é o que o status resolve.
+  entry=self.a.get('/api/entries').json[0]
+  self.assertFalse(entry['watchlist'])
+  self.assertEqual(entry['status'],'completed')
  def test_lists_and_social(self):
   self.post(self.a,'/api/follow/'+str(self.user2),{})
   self.post(self.b,'/api/diary',{'film_id':1,'watched_date':'2026-03-01','review':'Jogo incrível','rating':5,'public':True})

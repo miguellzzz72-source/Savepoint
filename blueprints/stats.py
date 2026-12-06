@@ -145,6 +145,10 @@ def stats():
                   count(CASE WHEN review <> '' THEN 1 END) reviews,
                   count(CASE WHEN watchlist=1 THEN 1 END) wishlist,
                   round(avg(CASE WHEN watched=1 THEN rating END),1) avg_rating,
+                  round(sum(CASE WHEN watched=1 THEN hours END),1) hours,
+                  count(CASE WHEN watched=1 AND hours IS NOT NULL THEN 1 END) hours_count,
+                  count(CASE WHEN status='mastered' THEN 1 END) mastered,
+                  count(CASE WHEN status='dropped' THEN 1 END) dropped,
                   (SELECT count(*) FROM lists WHERE user_id=?) lists,
                   (SELECT count(*) FROM favorites WHERE user_id=?) favorites,
                   count(DISTINCT CASE WHEN watched=1
