@@ -45,6 +45,11 @@ FREE_TO_PLAY = [
     'Marvel Rivals', 'The First Descendant', 'Transformice',
 ]
 
+GTA = [
+    'Grand Theft Auto: San Andreas', 'Grand Theft Auto: Vice City',
+    'Grand Theft Auto III', 'Grand Theft Auto IV', 'Grand Theft Auto V',
+]
+
 
 def normalize(title):
     """Chave de comparação: sem marca registrada, sem sufixo de edição."""
@@ -85,7 +90,13 @@ def _curated(titles):
         candidates = db.rows('SELECT * FROM films WHERE lower(title) LIKE ?', (f'%{title.lower()}%',))
         ranked = sorted(
             candidates,
-            key=lambda row: (normalize(row['title']) != key, len(normalize(row['title']))),
+            # Casa exato primeiro, depois o título mais curto: "GTA V" ganha de
+            # "GTA V Enhanced", que normaliza para a mesma chave.
+            key=lambda row: (
+                normalize(row['title']) != key,
+                len(normalize(row['title'])),
+                len(row['title']),
+            ),
         )
         for row in ranked:
             candidate = normalize(row['title'])
@@ -103,19 +114,31 @@ def _console():
     )
 
 
-# (slug, título, construtor, link do "Ver tudo")
+# (slug, título, construtor, link do "Ver tudo", prioridade de escolha)
+# A prioridade decide quem escolhe primeiro, não a ordem na tela: as prateleiras
+# mais específicas (estúdio, lista fixa, plataforma) ficam com seus jogos antes
+# que as genéricas (nota alta) consumam o catálogo.
 SHELVES = [
     (
         'comunidade',
         'Favoritos da comunidade',
         lambda: _query('rating >= ?', (4.5,), 'rating DESC, title ASC', 90),
         '/explorar',
+        90,
+    ),
+    (
+        'gta',
+        'A saga GTA',
+        lambda: _curated(GTA),
+        '/explorar?q=Grand Theft Auto',
+        5,
     ),
     (
         'fromsoftware',
         'Da FromSoftware',
         lambda: _query("director LIKE ?", ('%FromSoftware%',), 'year DESC, rating DESC', 40),
         '/explorar?q=FromSoftware',
+        10,
     ),
     (
         'adrenalina',
@@ -130,6 +153,7 @@ SHELVES = [
             90,
         ),
         '/explorar?g=Ação',
+        60,
     ),
     (
         'viciar',
@@ -141,61 +165,75 @@ SHELVES = [
             90,
         ),
         '/explorar?g=RPG',
+        70,
     ),
     (
         'classicos',
         'Clássicos geracionais',
         lambda: _query('year <= ? AND rating >= ?', (2015, 4.4), 'rating DESC, year ASC', 90),
         '/explorar',
+        40,
     ),
     (
         'indies',
         'Indies para descobrir',
         lambda: _query("genre = 'Indie' AND rating >= ?", (4.0,), 'rating DESC, year DESC', 60),
         '/explorar?g=Indie',
+        50,
     ),
     (
         'dois-d',
         '2D que viraram arte',
         lambda: _curated(TWO_D),
         None,
+        20,
     ),
     (
         'esportes',
         'Esportes',
         lambda: _curated(SPORTS) + _query("genre = 'Esportes'", (), 'rating DESC', 20),
         None,
+        25,
     ),
     (
         'gratuitos',
         'Grátis pra jogar',
         lambda: _curated(FREE_TO_PLAY),
         None,
+        30,
     ),
     (
         'console',
         'Jogos de console',
         _console,
         None,
+        35,
     ),
 ]
 
 
 @bp.route('/api/shelves')
 def shelves():
-    payload = []
-    for slug, title, build, link in SHELVES:
+    # Um jogo escolhido não volta em outra fileira: a home não repete título.
+    used = set()
+    built = {}
+    for slug, title, build, link, _ in sorted(SHELVES, key=lambda item: item[4]):
         try:
-            rows = _dedupe(build())
+            # Busca folgada: parte dos candidatos será descartada por já ter
+            # aparecido em outra prateleira.
+            rows = _dedupe(build(), limit=LIMIT * 5)
         except sqlite3.Error:
             # Uma prateleira com problema de dados não derruba a home inteira.
             continue
-        if len(rows) < MIN_ITEMS:
+        picked = [row for row in rows if normalize(row['title']) not in used][:LIMIT]
+        if len(picked) < MIN_ITEMS:
             continue
-        payload.append({
+        used.update(normalize(row['title']) for row in picked)
+        built[slug] = {
             'slug': slug,
             'title': title,
             'link': link,
-            'items': [{field: row[field] for field in FIELDS} for row in rows],
-        })
-    return jsonify(payload)
+            'items': [{field: row[field] for field in FIELDS} for row in picked],
+        }
+    # A ordem na tela é a declarada em SHELVES, não a ordem de escolha.
+    return jsonify([built[slug] for slug, *_ in SHELVES if slug in built])

@@ -21,6 +21,11 @@ FILMS = [
     (14, 'Horizon Zero Dawn', 'Horizon Zero Dawn', 2020, '/steam/1151640/library_600x900.jpg', '/steam/1151640/library_hero.jpg', 'Guerrilla Games', 'Aventura', 0, 'Acompanhe Aloy em um mundo selvagem dominado por máquinas misteriosas.', 0.0),
     (15, 'Grand Theft Auto V', 'Grand Theft Auto V', 2015, '/steam/271590/library_600x900.jpg', '/steam/271590/library_hero.jpg', 'Rockstar Games', 'Ação', 0, 'Explore Los Santos e acompanhe três protagonistas em uma história de crimes e ambição.', 0.0),
     (16, 'Factorio', 'Factorio', 2020, '/steam/427520/library_600x900.jpg', '/steam/427520/library_hero.jpg', 'Wube Software', 'Estratégia', 0, 'Construa, automatize e defenda fábricas em um planeta alienígena.', 0.0),
+    # A trilogia clássica saiu da Steam e o import não a alcança; entra à mão.
+    # Capas seguem no CDN da Steam e foram conferidas.
+    (17, 'Grand Theft Auto III', 'Grand Theft Auto III', 2001, '/steam/12100/library_600x900.jpg', '/steam/12100/library_hero.jpg', 'Rockstar Games', 'Ação', 0, 'Chegue a Liberty City e suba na máfia em um dos jogos que definiram o mundo aberto.', 0.0),
+    (18, 'Grand Theft Auto: Vice City', 'Grand Theft Auto: Vice City', 2002, '/steam/12110/library_600x900.jpg', '/steam/12110/library_hero.jpg', 'Rockstar Games', 'Ação', 0, 'Miami dos anos 80: neon, trilha synthwave e uma escalada criminosa ao som das rádios.', 0.0),
+    (19, 'Grand Theft Auto: San Andreas', 'Grand Theft Auto: San Andreas', 2004, '/steam/12120/library_600x900.jpg', '/steam/12120/library_hero.jpg', 'Rockstar Games', 'Ação', 0, 'CJ volta a Los Santos para reconstruir a família e cruzar três cidades inteiras.', 0.0),
 ]
 
 # Plataformas por id, para os registros anteriores à coluna `films.platforms`.
@@ -41,6 +46,9 @@ PLATFORMS = {
     14: 'PC · PlayStation',
     15: 'PC · PlayStation · Xbox',
     16: 'PC · Nintendo Switch',
+    17: 'PC · PlayStation · Xbox · Mobile',
+    18: 'PC · PlayStation · Xbox · Mobile',
+    19: 'PC · PlayStation · Xbox · Mobile',
 }
 
 EDITORIAL_USER = {

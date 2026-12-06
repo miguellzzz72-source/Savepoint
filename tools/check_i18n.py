@@ -82,9 +82,9 @@ print('\n6. Prateleiras continuam respondendo')
 c3 = savepoint.app.test_client()
 c3.post('/api/auth/login', json={'login': 'idioma.teste', 'password': 'senha12345'})
 shelves = c3.get('/api/shelves').get_json()
-check('10 prateleiras', len(shelves) == 10, str(len(shelves)))
+check('11 prateleiras', len(shelves) == 11, str(len(shelves)))
 slugs = [s['slug'] for s in shelves]
-for slug in ('comunidade', 'dois-d', 'adrenalina', 'console'):
+for slug in ('comunidade', 'dois-d', 'adrenalina', 'console', 'gta'):
     check(f'prateleira {slug} presente', slug in slugs)
 
 print('\n7. Favoritos do perfil')

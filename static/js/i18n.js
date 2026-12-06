@@ -64,6 +64,7 @@ const PT = {
 
   /* Prateleiras da home */
   'shelf.comunidade': 'Favoritos da comunidade',
+  'shelf.gta': 'A saga GTA',
   'shelf.fromsoftware': 'Da FromSoftware',
   'shelf.adrenalina': 'Quer adrenalina?',
   'shelf.viciar': 'Quer se viciar?',
@@ -337,6 +338,7 @@ const EN = {
 
   /* Home shelves */
   'shelf.comunidade': 'Community favorites',
+  'shelf.gta': 'The GTA saga',
   'shelf.fromsoftware': 'From FromSoftware',
   'shelf.adrenalina': 'Craving adrenaline?',
   'shelf.viciar': 'Want to get hooked?',

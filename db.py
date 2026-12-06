@@ -310,6 +310,24 @@ def _user_language(conn):
         conn.execute("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'pt-BR'")
 
 
+def _gta_classics(conn):
+    """Trilogia clássica do GTA, que saiu da Steam e o import não alcança."""
+    rows = [film for film in seed.FILMS if film[0] >= 17]
+    conn.executemany(
+        """INSERT OR IGNORE INTO films(id, title, original, year, poster, backdrop,
+                                       director, genre, runtime, synopsis, rating)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+        rows,
+    )
+    for film_id, platforms in seed.PLATFORMS.items():
+        if film_id < 17:
+            continue
+        conn.execute(
+            'UPDATE films SET platforms=? WHERE id=? AND (platforms IS NULL OR platforms="")',
+            (platforms, film_id),
+        )
+
+
 MIGRATIONS = [
     ('0001_baseline', _baseline),
     ('0002_diary_history', _diary_history),
@@ -319,6 +337,7 @@ MIGRATIONS = [
     ('0006_game_platforms', _game_platforms),
     ('0007_profile_banner', _profile_banner),
     ('0008_user_language', _user_language),
+    ('0009_gta_classics', _gta_classics),
 ]
 
 

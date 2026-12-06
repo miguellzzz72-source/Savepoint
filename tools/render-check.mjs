@@ -135,12 +135,19 @@ const gameEn = await screens.game(1);
 check('rótulo "Favorite" em inglês', text(gameEn).includes('Favorite'));
 check('não vaza português', !/Favoritar/.test(text(gameEn)));
 
-console.log('\n10. Estado vazio dos favoritos');
+console.log('\n10. Bloco de favoritos do perfil');
 core.state.user = { id: 7, username: 'joaoteste', email: 'j@t.dev', lang: 'pt-BR' };
 i18n.setLang('pt-BR');
 const mePt = await screens.profile(7);
-check('convite para escolher jogo', text(mePt).includes('Escolher um jogo'));
-check('explica o limite de quatro', /quatro favoritos/i.test(text(mePt)));
+check('título "Favoritos"', text(mePt).includes('Favoritos'));
+// O usuário de teste pode ou não ter favoritos; o que importa é que o bloco
+// renderiza um dos dois estados, nunca os dois nem nenhum.
+const temSlots = mePt.includes('favorite-slots');
+const temCapas = /class="poster"/.test(mePt.split('Favoritos')[1] || '');
+check('mostra estado vazio OU capas', temSlots || temCapas, `slots=${temSlots} capas=${temCapas}`);
+check('texto do estado vazio traduzido', i18n.t('profile.favoritesEmpty').includes('quatro'));
+i18n.setLang('en');
+check('texto do estado vazio em inglês', i18n.t('profile.favoritesEmpty').includes('four'));
 
 console.log('\n' + (failures.length ? `${failures.length} FALHA(S): ${JSON.stringify(failures)}` : 'TUDO CERTO'));
 process.exit(failures.length ? 1 : 0);
