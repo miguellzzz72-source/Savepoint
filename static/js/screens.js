@@ -24,10 +24,11 @@ const listCard = (list) => `<a class="listcard" href="/lista/${list.id}">
 /* -------------------------------------------------------------------------- */
 
 export async function home() {
-  const [discover, reviews, lists] = await Promise.all([
+  const [discover, reviews, lists, shelves] = await Promise.all([
     get('/discover', 60000),
     get('/reviews', 30000),
     get('/lists', 60000),
+    get('/shelves', 120000).catch(() => []),
   ]);
 
   // Combina atividade real, destaques externos e catálogo por nota: o trilho nunca fica vazio.
@@ -72,6 +73,12 @@ export async function home() {
     ${sectionHead('Populares do mês', '/explorar')}
     ${rail(popular.slice(0, 12).map((f) => poster(f)))}
   </section>
+
+  ${(shelves || []).map((shelf) => `
+  <section class="section" data-shelf="${esc(shelf.slug)}">
+    ${sectionHead(esc(shelf.title), shelf.link ? encodeURI(shelf.link) : null)}
+    ${rail(shelf.items.map((f) => poster(f)))}
+  </section>`).join('')}
 
   <section class="section">
     ${sectionHead('Listas populares', '/listas')}

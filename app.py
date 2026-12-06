@@ -13,7 +13,7 @@ from flask import Flask, jsonify, request, session
 
 import db
 from blueprints import auth as auth_routes
-from blueprints import catalog, library, lists, pages, profiles, social
+from blueprints import catalog, library, lists, pages, profiles, shelves, social
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -68,7 +68,7 @@ def create_app():
         PERMANENT_SESSION_LIFETIME=30 * 86400,
     )
 
-    for module in (pages, auth_routes, catalog, library, lists, profiles, social):
+    for module in (pages, auth_routes, catalog, library, lists, profiles, social, shelves):
         app.register_blueprint(module.bp)
 
     register_hooks(app)
