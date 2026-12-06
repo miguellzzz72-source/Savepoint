@@ -5,6 +5,7 @@ Bancos criados antes deste módulo (com a tabela legada `migrations`) são
 reconhecidos e não recebem o mesmo passo duas vezes.
 """
 
+import json
 import os
 import re
 import sqlite3
@@ -422,6 +423,40 @@ def _dedupe_imports(conn):
             conn.execute('DELETE FROM films WHERE id=?', (row['id'],))
 
 
+def _game_details(conn):
+    """Coluna `details` (JSON) e o Grand Theft Auto VI no catálogo.
+
+    A ficha da aba "Detalhes" é conteúdo de exibição — temas, modos,
+    perspectiva, idiomas, lançamentos — e não entra em nenhuma consulta, então
+    fica num JSON só em vez de virar oito colunas.
+    """
+    colunas = {row[1] for row in conn.execute('PRAGMA table_info(films)')}
+    if 'details' not in colunas:
+        conn.execute('ALTER TABLE films ADD COLUMN details TEXT')
+
+    jogo = seed.GTA6
+    existente = conn.execute(
+        'SELECT id FROM films WHERE original=?', (jogo['original'],)
+    ).fetchone()
+    if existente:
+        film_id = existente[0]
+    else:
+        film_id = conn.execute(
+            """INSERT INTO films(title, original, year, poster, backdrop, director,
+                                 genre, runtime, synopsis, rating)
+               VALUES (?,?,?,?,?,?,?,0,?,0.0)""",
+            (
+                jogo['title'], jogo['original'], jogo['year'], jogo['poster'],
+                jogo['backdrop'], jogo['studio'], jogo['genre'], jogo['synopsis'],
+            ),
+        ).lastrowid
+    conn.execute('UPDATE films SET platforms=? WHERE id=?', (seed.GTA6_PLATFORMS, film_id))
+    conn.execute(
+        'UPDATE films SET details=? WHERE id=?',
+        (json.dumps(seed.GTA6_DETAILS, ensure_ascii=False), film_id),
+    )
+
+
 MIGRATIONS = [
     ('0001_baseline', _baseline),
     ('0002_diary_history', _diary_history),
@@ -437,6 +472,7 @@ MIGRATIONS = [
     ('0012_game_times', _game_times),
     ('0013_game_scores', _game_scores),
     ('0014_dedupe_imports', _dedupe_imports),
+    ('0015_game_details', _game_details),
 ]
 
 

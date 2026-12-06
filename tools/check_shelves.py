@@ -42,9 +42,14 @@ for title in ('Grand Theft Auto III', 'Grand Theft Auto: Vice City', 'Grand Thef
         check(f'  capa de {title}', (row['poster'] or '').startswith('/steam/'), row['poster'])
         check(f'  plataformas de {title}', bool(row['platforms']), row['platforms'])
 
-print('\n3. GTA VI não entra (não existe na Steam)')
-check('nenhum GTA VI no catálogo',
-      db.scalar("SELECT count(*) FROM films WHERE title LIKE '%Grand Theft Auto VI%'") == 0)
+print('\n3. GTA VI entra pela mão, não pelo importador')
+# O importador da Steam não pode inventar um jogo que não está lá; o GTA VI
+# existe porque foi semeado à mão (migração 0015), com capa local e ficha.
+gta = db.rows("SELECT * FROM films WHERE title LIKE '%Grand Theft Auto VI%'")
+check('existe exatamente um GTA VI', len(gta) == 1, len(gta))
+if gta:
+    check('capa local, não da Steam', (gta[0]['poster'] or '').startswith('/static/'), gta[0]['poster'])
+    check('tem ficha técnica', bool(gta[0]['details']))
 
 print('\n4. Prateleiras')
 c = savepoint.app.test_client()

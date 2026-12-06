@@ -26,7 +26,7 @@ const ROUTES = [
     after: () => bindReset(),
   },
   { path: /^\/explorar$/, render: () => screens.explore(new URLSearchParams(location.search)), after: () => screens.bindExplore() },
-  { path: /^\/jogo\/(\d+)$/, render: (id) => screens.game(id) },
+  { path: /^\/jogo\/(\d+)$/, render: (id) => screens.game(id), after: () => screens.bindGame() },
   { path: /^\/review\/(\d+)$/, render: (id) => screens.review(id), after: (id) => screens.bindReview(Number(id)) },
   { path: /^\/critica\/(\d+)$/, render: (id) => screens.critique(id), after: (id) => screens.bindCritique(Number(id)) },
   { path: /^\/perfil\/(\d+)$/, render: (id) => screens.profile(id) },

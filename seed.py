@@ -114,3 +114,57 @@ HLTB = {
     18: (12, 18, 29),     # GTA Vice City
     19: (18, 26, 45),     # GTA San Andreas
 }
+
+
+# --------------------------------------------------------------------------- #
+# Grand Theft Auto VI
+# --------------------------------------------------------------------------- #
+
+# Fora da Steam, então a capa mora no próprio app (static/posters/gta6.jpg) em
+# vez do CDN. O id vem do banco na inserção; aqui só os campos de conteúdo.
+GTA6 = {
+    'title': 'Grand Theft Auto VI',
+    'original': 'Grand Theft Auto VI',
+    'year': 2026,
+    'poster': '/static/posters/gta6.jpg',
+    'backdrop': '/static/posters/gta6.jpg',
+    'studio': 'Rockstar Games',
+    'genre': 'Ação',
+    'synopsis': (
+        'Vice City, estado da Flórida. Lucia e Jason se veem no centro de uma '
+        'trama criminal que atravessa o estado mais perigoso dos Estados Unidos '
+        '— e a única saída é fazer o golpe certo.'
+    ),
+}
+
+# Ficha técnica da aba "Detalhes". Guardado como JSON numa coluna só: é
+# conteúdo de exibição, não entra em consulta.
+GTA6_DETAILS = {
+    'genres': ['Tiro', 'Corrida', 'Aventura'],
+    'themes': ['Ação', 'Comédia', 'Sandbox', 'Mundo aberto'],
+    'modes': ['Um jogador', 'Multijogador', 'Cooperativo'],
+    'perspectives': ['Primeira pessoa', 'Terceira pessoa'],
+    'crew': [{'name': 'Sam Houser', 'role': 'Produtor'}],
+    'releases': [
+        {'platform': 'PlayStation 5', 'date': '2026-11-19'},
+        {'platform': 'Xbox Series X|S', 'date': '2026-11-19'},
+    ],
+    'languages': [
+        {'name': 'Chinês (simplificado)', 'subs': True, 'ui': True, 'audio': False},
+        {'name': 'Chinês (tradicional)', 'subs': True, 'ui': True, 'audio': False},
+        {'name': 'Inglês', 'subs': True, 'ui': True, 'audio': True},
+        {'name': 'Francês', 'subs': True, 'ui': True, 'audio': False},
+        {'name': 'Alemão', 'subs': True, 'ui': True, 'audio': False},
+        {'name': 'Italiano', 'subs': True, 'ui': True, 'audio': False},
+        {'name': 'Japonês', 'subs': True, 'ui': True, 'audio': False},
+        {'name': 'Coreano', 'subs': True, 'ui': True, 'audio': False},
+        {'name': 'Polonês', 'subs': True, 'ui': True, 'audio': False},
+    ],
+    'story': (
+        'Lucia foi solta da penitenciária de Leonida e quer reconstruir a vida '
+        'ao lado de Jason. O que começa como um plano pequeno cresce até virar '
+        'a maior caçada do estado.'
+    ),
+}
+
+GTA6_PLATFORMS = 'PlayStation 5 · Xbox Series X|S'

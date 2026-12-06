@@ -333,6 +333,120 @@ export async function statusSheet(id) {
     </button>` : ''}`);
 }
 
+/* --------------------------------------------------------------------------
+   Ficha técnica do jogo (aba "Detalhes")
+   -------------------------------------------------------------------------- */
+
+const longDate = (value) => {
+  if (!value) return '';
+  const date = new Date(String(value).replace(' ', 'T'));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString(getLang(), { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const chipGroup = (label, items) => (items?.length
+  ? `<div class="dgroup">
+      <div class="dgroup__label">${label}</div>
+      <div class="dgroup__chips">${items.map((item) => `<span class="chip">${esc(item)}</span>`).join('')}</div>
+    </div>`
+  : '');
+
+/* Monta a ficha a partir do que existe. Jogo sem `details` (a maioria do
+   catálogo importado) cai só em gênero e plataformas, e as abas que não têm
+   conteúdo simplesmente não aparecem — nada de aba vazia. */
+const gameDetails = (film) => {
+  const d = film.details || {};
+  const platforms = (film.platforms || '').split(' · ').filter(Boolean);
+  const genres = d.genres?.length ? d.genres : (film.genre ? [film.genre] : []);
+
+  const tabs = [];
+  if (d.crew?.length) {
+    tabs.push({
+      id: 'crew',
+      label: t('details.crew'),
+      body: `<ul class="dlist">${d.crew.map((person) => `<li class="drow">
+        <div><b>${esc(person.name)}</b><span>${esc(person.role || '')}</span></div>
+        ${icon('chevron')}
+      </li>`).join('')}</ul>`,
+    });
+  }
+  if (genres.length || d.themes?.length || d.modes?.length || d.perspectives?.length || platforms.length) {
+    tabs.push({
+      id: 'info',
+      label: t('details.info'),
+      body: [
+        chipGroup(t('details.genres'), genres),
+        chipGroup(t('details.themes'), d.themes),
+        chipGroup(t('details.modes'), d.modes),
+        chipGroup(t('details.perspectives'), d.perspectives),
+        chipGroup(t('details.platforms'), platforms),
+      ].join(''),
+    });
+  }
+  if (d.languages?.length) {
+    tabs.push({
+      id: 'languages',
+      label: t('details.languages'),
+      body: `<ul class="dlist">${d.languages.map((language) => {
+        const marks = [
+          language.audio && t('details.audio'),
+          language.subs && t('details.subs'),
+          language.ui && t('details.ui'),
+        ].filter(Boolean);
+        return `<li class="drow"><div><b>${esc(language.name)}</b><span>${marks.join(' · ')}</span></div></li>`;
+      }).join('')}</ul>`,
+    });
+  }
+  if (d.story || film.synopsis) {
+    tabs.push({
+      id: 'story',
+      label: t('details.story'),
+      body: `<p class="dtext">${esc(d.story || film.synopsis)}</p>`,
+    });
+  }
+  if (d.releases?.length) {
+    tabs.push({
+      id: 'releases',
+      label: t('details.releases'),
+      body: `<ul class="dlist">${d.releases.map((release) => `<li class="drow">
+        <div><b>${esc(release.platform)}</b><span>${esc(longDate(release.date))}</span></div>
+      </li>`).join('')}</ul>`,
+    });
+  }
+
+  if (!tabs.length) return '';
+
+  return `<section class="section details" id="detalhes">
+    <div class="section__head"><h2 class="section__title">${t('details.title')}</h2></div>
+    <div class="dtabs" role="tablist">
+      ${tabs.map((tab, index) => `<button class="dtab ${index === 0 ? 'is-active' : ''}" type="button"
+        role="tab" aria-selected="${index === 0}" data-dtab="${tab.id}">${tab.label}</button>`).join('')}
+    </div>
+    ${tabs.map((tab, index) => `<div class="dpanel ${index === 0 ? 'is-active' : ''}"
+      data-dpanel="${tab.id}" role="tabpanel"${index === 0 ? '' : ' hidden'}>${tab.body}</div>`).join('')}
+  </section>`;
+};
+
+export function bindGame() {
+  const tabs = $$('[data-dtab]');
+  if (!tabs.length) return;
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const wanted = tab.dataset.dtab;
+      tabs.forEach((other) => {
+        const on = other === tab;
+        other.classList.toggle('is-active', on);
+        other.setAttribute('aria-selected', String(on));
+      });
+      $$('[data-dpanel]').forEach((panel) => {
+        const on = panel.dataset.dpanel === wanted;
+        panel.classList.toggle('is-active', on);
+        panel.hidden = !on;
+      });
+    });
+  });
+}
+
 export async function game(id) {
   const [film, reviews] = await Promise.all([get(`/films/${id}`, 30000), get(`/reviews?film_id=${id}`, 15000)]);
   const entry = film.entry || {};
@@ -365,6 +479,16 @@ export async function game(id) {
 
   <p class="game-synopsis is-clamped" id="synopsis">${esc(film.synopsis || t('game.noSynopsis'))}</p>
   <button class="link-more" data-act="expand-synopsis">${t('game.readMore')}</button>
+
+  ${gameDetails(film)}
+
+  <section class="section">
+    <div class="section__head"><h2 class="section__title">${t('details.community')}</h2></div>
+    <div class="dcom">
+      <a class="dcom__btn" href="#reviews">${icon('edit')} ${t('game.reviews')}</a>
+      <a class="dcom__btn" href="#listas">${icon('list')} ${t('nav.lists')}</a>
+    </div>
+  </section>
 
   ${film.trailer ? `<section class="section">
     <div class="section__head"><h2 class="section__title">${t('game.trailer')}</h2></div>
@@ -432,13 +556,13 @@ export async function game(id) {
       : `<p class="muted" style="font-size:11.5px">${t('game.noOnePlayed')}</p>`}
   </section>
 
-  <section class="section">
+  <section class="section" id="reviews">
     ${sectionHead(t('game.reviews'), reviews.length ? `/comunidade` : '', t('common.seeAllF'))}
     ${reviews.length ? reviews.slice(0, 3).map(reviewCard).join('') : emptyState(t('game.noReviewsTitle'), t('game.noReviewsText'), `<a class="btn btn--pink btn--sm" href="/review/${film.id}">${t('game.writeReview')}</a>`)}
   </section>
 
   ${film.related?.length ? `<section class="section">${sectionHead(t('game.related'), '/explorar')}${rail(film.related.map((f) => poster(f)))}</section>` : ''}
-  ${film.lists?.length ? `<section class="section">${sectionHead(t('game.appearsIn'), '/listas')}<div class="rail">${film.lists.map((l) => `<a class="chip" href="/lista/${l.id}">${icon('list')} ${esc(l.title)}</a>`).join('')}</div></section>` : ''}`;
+  ${film.lists?.length ? `<section class="section" id="listas">${sectionHead(t('game.appearsIn'), '/listas')}<div class="rail">${film.lists.map((l) => `<a class="chip" href="/lista/${l.id}">${icon('list')} ${esc(l.title)}</a>`).join('')}</div></section>` : ''}`;
 }
 
 /* -------------------------------------------------------------------------- */

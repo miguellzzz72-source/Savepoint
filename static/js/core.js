@@ -32,6 +32,8 @@ export const filmById = (id) => state.filmsById.get(Number(id));
 export function media(path) {
   if (!path) return '';
   if (path.startsWith('/steam/')) return `https://cdn.cloudflare.steamstatic.com/steam/apps/${path.slice(7)}`;
+  // Arte que mora no próprio app (jogos fora da Steam).
+  if (path.startsWith('/static/')) return path;
   if (/^https:\/\//.test(path)) return path;
   return '';
 }

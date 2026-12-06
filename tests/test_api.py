@@ -16,7 +16,7 @@ class SavepointTest(unittest.TestCase):
  def post(self,client,path,body):
   r=client.post(path,json=body);self.assertLess(r.status_code,300,(path,r.data));return r.json
  def test_catalog_and_editorial_lists(self):
-  films=self.a.get('/api/films').json;self.assertEqual(films[0]['title'],'Elden Ring');self.assertEqual(len(films),19)
+  films=self.a.get('/api/films').json;self.assertEqual(films[0]['title'],'Elden Ring');self.assertEqual(len(films),20)  # 19 do seed + GTA VI (migração 0015)
   self.assertEqual(self.a.get('/api/films?q=Hades').json[0]['title'],'Hades')
   lists=self.a.get('/api/lists').json;self.assertEqual(len(lists),3);self.assertTrue(all(x['username']=='savepoint.editorial' for x in lists))
   self.assertIn('PC',self.a.get('/api/films/1').json['platforms'])
@@ -74,7 +74,8 @@ class SavepointTest(unittest.TestCase):
   self.assertEqual(len(self.a.get('/api/reviews?limit=1').json),1)
  def test_migrations_are_idempotent(self):
   savepoint.init();savepoint.init()
-  self.assertEqual(len(self.a.get('/api/films').json),19)
+  # 20 e não 21: a segunda passada não pode inserir o GTA VI de novo.
+  self.assertEqual(len(self.a.get('/api/films').json),20)
   self.assertEqual(len(self.a.get('/api/lists').json),3)
  def test_login_normalizes_accents(self):
   import unicodedata

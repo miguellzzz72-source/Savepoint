@@ -1,5 +1,6 @@
 """Catálogo: descoberta, busca e ficha do jogo."""
 
+import json
 import re
 import sqlite3
 
@@ -112,6 +113,11 @@ def films():
                 if film and (not genre or film['genre'] == genre):
                     local.append(film)
 
+    # O cartão não usa a ficha técnica, e ela viajaria como string crua em cada
+    # item da lista. Quem quer a ficha pede a ficha do jogo, que faz o parse.
+    for item in local:
+        item.pop('details', None)
+
     return page(local)
 
 
@@ -123,6 +129,12 @@ def film(film_id):
 
     uid = current_user_id()
     found['platforms'] = found.get('platforms') or ''
+    # A ficha da aba "Detalhes" viaja como JSON; o cliente quer objeto, não
+    # string. JSON quebrado não pode derrubar a página inteira.
+    try:
+        found['details'] = json.loads(found.get('details') or '{}')
+    except (TypeError, ValueError):
+        found['details'] = {}
     found['entry'] = db.one('SELECT * FROM entries WHERE film_id=? AND user_id=?', (film_id, uid))
     found['favorite'] = bool(db.one('SELECT 1 FROM favorites WHERE film_id=? AND user_id=?', (film_id, uid)))
     # O perfil mostra no máximo quatro; o cliente avisa antes de esbarrar no limite.

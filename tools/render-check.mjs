@@ -187,7 +187,16 @@ check('achou Grand Theft Auto pelo apelido', /Grand Theft Auto/i.test(buscaGta))
 check('não é o catálogo inteiro', buscaGta.length < homePt.length * 3);
 
 const buscaElden = text(await screens.explore(new URLSearchParams('q=elden')));
-check('traz bloco "Avaliações"', buscaElden.includes('Avaliações'), buscaElden.slice(0, 120));
+// O bloco de avaliações só existe se houver review no banco; depois de uma
+// limpeza de contas ele some, e isso é o comportamento certo. Confere o banco
+// antes de exigir o bloco, em vez de assumir dado que pode não existir.
+const reviewsElden = await realFetch(BASE + '/api/reviews?film_id=1').then((r) => r.json()).catch(() => []);
+const temReviews = (Array.isArray(reviewsElden) ? reviewsElden : reviewsElden.reviews || []).length > 0;
+if (temReviews) {
+  check('traz bloco "Avaliações"', buscaElden.includes('Avaliações'), buscaElden.slice(0, 120));
+} else {
+  console.log('  --   bloco "Avaliações" pulado: nenhuma review de Elden Ring no banco');
+}
 check('achou ELDEN RING', /ELDEN RING/i.test(buscaElden));
 
 const buscaNada = text(await screens.explore(new URLSearchParams('q=zzzqqqxxx')));
