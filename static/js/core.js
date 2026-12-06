@@ -186,15 +186,26 @@ export const closeSheet = () => { $('#sheet-root').innerHTML = ''; };
 /* Imagens entram com fade quando carregam, evitando salto de layout. */
 export function hydrateImages(root = document) {
   $$('img[data-fade]', root).forEach((img) => {
+    const fallback = () => {
+      const alt = img.dataset.fallback;
+      if (!alt || img.dataset.fallbackUsed) return false;
+      img.dataset.fallbackUsed = '1';
+      img.src = alt;
+      return true;
+    };
+    if (img.complete && !img.naturalWidth) fallback();
     if (img.complete && img.naturalWidth) img.classList.add('is-loaded');
-    else img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
+    else {
+      img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
+      img.addEventListener('error', fallback, { once: true });
+    }
   });
 }
 
 export function poster(film, { stars: showStars = false, title = false } = {}) {
   const id = film.id ?? film.film_id;
   return `<a class="poster" href="/jogo/${id}">
-    <div class="poster__img"><img data-fade loading="lazy" src="${media(film.poster)}" alt="Capa de ${esc(film.title)}"></div>
+    <div class="poster__img"><img data-fade loading="lazy" src="${media(film.poster)}" ${film.backdrop ? `data-fallback="${media(film.backdrop)}"` : ''} alt="Capa de ${esc(film.title)}"></div>
     ${title ? `<div class="poster__title">${esc(film.title)}</div>` : ''}
     ${showStars && (film.user_rating || film.rating) ? `<div class="poster__meta">${stars(film.user_rating || film.rating)}</div>` : ''}
   </a>`;
@@ -215,6 +226,6 @@ export function reviewCard(item) {
         <span>${when(item.updated || item.created)}</span>
       </div>
     </div>
-    <div class="reviewcard__poster"><img data-fade loading="lazy" src="${media(item.poster)}" alt=""></div>
+    <div class="reviewcard__poster"><img data-fade loading="lazy" src="${media(item.poster)}" ${item.backdrop ? `data-fallback="${media(item.backdrop)}"` : ''} alt=""></div>
   </a>`;
 }
