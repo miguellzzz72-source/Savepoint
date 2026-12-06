@@ -29,6 +29,7 @@ const PT = {
   'nav.community': 'Comunidade',
   'nav.notifications': 'Notificações',
   'nav.settings': 'Ajustes',
+  'nav.stats': 'Estatísticas',
   'nav.profile': 'Perfil',
   'nav.openMenu': 'Abrir menu',
   'nav.mainMenu': 'Navegação principal',
@@ -99,6 +100,27 @@ const PT = {
   'explore.catalog': 'Catálogo completo',
   'explore.nothingTitle': 'Nada encontrado',
   'explore.nothingText': 'Tente outro título, estúdio ou gênero.',
+  'search.games': 'Jogos',
+  'search.reviews': 'Avaliações',
+  'search.lists': 'Listas',
+  'search.people': 'Pessoas',
+  'search.emptyTitle': 'Nada encontrado',
+  'search.emptyText': 'Nenhum resultado para “{term}”. Tente outro termo.',
+  'stats.archetype': 'Seu arquétipo',
+  'stats.archetypeLine': 'Você joga {share}% de {genre} — por isso o seu perfil é {name}.',
+  'stats.forYou': 'Um jogo com a sua cara',
+  'stats.forYouLine': 'Você ainda não jogou, mas combina com o que você curte.',
+  'archetype.explorer': 'o Explorador',
+  'archetype.impulsive': 'o Impulsivo',
+  'archetype.wanderer': 'o Andarilho',
+  'archetype.strategist': 'o Estrategista',
+  'archetype.architect': 'o Arquiteto',
+  'archetype.curious': 'o Curioso',
+  'archetype.speedster': 'o Velocista',
+  'archetype.competitor': 'o Competidor',
+  'archetype.meticulous': 'o Meticuloso',
+  'archetype.climber': 'o Escalador',
+  'archetype.fearless': 'o Destemido',
 
   /* Jogo */
   'game.noSynopsis': 'Sem descrição cadastrada.',
@@ -151,6 +173,7 @@ const PT = {
   'profile.recentReviews': 'Reviews recentes',
   'profile.noReviews': 'Nenhuma review publicada ainda.',
   'profile.member': 'Membro Savepoint',
+  'profile.pro': 'Pro',
   'profile.edit': 'Editar perfil',
   'profile.share': 'Compartilhar',
 
@@ -184,6 +207,9 @@ const PT = {
   'lists.addedShort': 'Jogo adicionado.',
   'lists.deleted': 'Lista excluída.',
   'lists.confirmDelete': 'Excluir esta lista?',
+  'lists.clone': 'Clonar lista',
+  'lists.cloned': 'Lista clonada para o seu perfil.',
+  'lists.clonePro': 'Clonar listas é um recurso do Pro.',
 
   /* Diário */
   'diary.title': 'Meu diário',
@@ -274,6 +300,62 @@ const PT = {
   'onboard.start': 'Começar',
   'onboard.haveAccount': 'Já tenho uma conta',
 
+  /* Estatísticas */
+  'stats.title': 'Suas estatísticas',
+  'stats.subtitle': 'O que seus jogos dizem sobre você.',
+  'stats.totalGames': 'Jogos jogados',
+  'stats.rated': 'Com nota',
+  'stats.reviews': 'Reviews',
+  'stats.avgRating': 'Nota média',
+  'stats.yearsActive': 'Anos ativos',
+  'stats.genres': 'Gêneros',
+  'stats.studios': 'Estúdios',
+  'stats.decades': 'Décadas',
+  'stats.platforms': 'Plataformas',
+  'stats.ratings': 'Suas notas',
+  'stats.timeline': 'Últimos 12 meses',
+  'stats.empty': 'Ainda não há dados suficientes. Registre alguns jogos e volte aqui.',
+  'stats.lockedTitle': 'As estatísticas completas são do Pro',
+  'stats.lockedText': 'Quem assina vê gêneros, estúdios, décadas e o histórico do diário o ano inteiro. No plano grátis, isso abre em dezembro.',
+  'stats.lockedCta': 'Conhecer o Pro',
+  'stats.seasonOpen': 'A retrospectiva de dezembro está aberta para todo mundo.',
+  'stats.proBadge': 'Pro',
+  'stats.freeBadge': 'Plano grátis',
+  'stats.proUntil': 'Pro até {date}',
+  'stats.proForever': 'Pro sem prazo',
+  'stats.view': 'Ver estatísticas',
+
+  /* Plano Pro */
+  'pro.title': 'Savepoint Pro',
+  'pro.tagline': 'Para quem leva a lista a sério.',
+  'pro.current': 'Você já é Pro',
+  'pro.free': 'Plano grátis',
+  'pro.cta': 'Assinar o Pro',
+  'pro.soon': 'O pagamento ainda não está aberto. Por enquanto, o Pro é concedido manualmente.',
+  'pro.feature.stats.title': 'Estatísticas o ano todo',
+  'pro.feature.stats.text': 'Gêneros, estúdios, décadas e o histórico completo do diário, sempre abertos.',
+  'pro.feature.favorites.title': 'Até 8 favoritos',
+  'pro.feature.favorites.text': 'O dobro de espaço para mostrar o que você mais gosta no perfil.',
+  'pro.feature.clone.title': 'Clonar listas',
+  'pro.feature.clone.text': 'Copie a lista de alguém para a sua conta e ajuste como quiser.',
+  'pro.feature.badge.title': 'Selo Pro',
+  'pro.feature.badge.text': 'Um distintivo no seu perfil, ao lado do nome.',
+  'pro.feature.ads.title': 'Sem anúncio',
+  'pro.feature.ads.text': 'Some o único espaço publicitário do app.',
+
+  /* Anúncio */
+  'ad.label': 'Patrocinado',
+  'ad.close': 'Fechar anúncio',
+  'ad.pro.title': 'Savepoint Pro',
+  'ad.pro.body': 'Estatísticas o ano todo, mais favoritos e sem anúncio.',
+  'ad.pro.cta': 'Ver o Pro',
+  'ad.stats.title': 'Suas estatísticas',
+  'ad.stats.body': 'Descubra seus gêneros, estúdios e décadas mais jogados.',
+  'ad.stats.cta': 'Abrir',
+  'ad.invite.title': 'A comunidade está jogando',
+  'ad.invite.body': 'Veja o que os outros estão registrando e achando.',
+  'ad.invite.cta': 'Espiar',
+
   /* Erros */
   'error.offline': 'Sem conexão com o servidor. Verifique sua internet.',
   'error.badResponse': 'Resposta inesperada do servidor.',
@@ -303,6 +385,7 @@ const EN = {
   'nav.community': 'Community',
   'nav.notifications': 'Notifications',
   'nav.settings': 'Settings',
+  'nav.stats': 'Stats',
   'nav.profile': 'Profile',
   'nav.openMenu': 'Open menu',
   'nav.mainMenu': 'Main navigation',
@@ -373,6 +456,27 @@ const EN = {
   'explore.catalog': 'Full catalog',
   'explore.nothingTitle': 'Nothing found',
   'explore.nothingText': 'Try another title, studio or genre.',
+  'search.games': 'Games',
+  'search.reviews': 'Reviews',
+  'search.lists': 'Lists',
+  'search.people': 'People',
+  'search.emptyTitle': 'Nothing found',
+  'search.emptyText': 'No results for “{term}”. Try another term.',
+  'stats.archetype': 'Your archetype',
+  'stats.archetypeLine': 'You play {share}% {genre} — that is why your profile is {name}.',
+  'stats.forYou': 'A game that fits you',
+  'stats.forYouLine': "You haven't played it yet, but it matches what you like.",
+  'archetype.explorer': 'the Explorer',
+  'archetype.impulsive': 'the Impulsive',
+  'archetype.wanderer': 'the Wanderer',
+  'archetype.strategist': 'the Strategist',
+  'archetype.architect': 'the Architect',
+  'archetype.curious': 'the Curious',
+  'archetype.speedster': 'the Speedster',
+  'archetype.competitor': 'the Competitor',
+  'archetype.meticulous': 'the Meticulous',
+  'archetype.climber': 'the Climber',
+  'archetype.fearless': 'the Fearless',
 
   /* Game */
   'game.noSynopsis': 'No description available.',
@@ -425,6 +529,7 @@ const EN = {
   'profile.recentReviews': 'Recent reviews',
   'profile.noReviews': 'No reviews published yet.',
   'profile.member': 'Savepoint member',
+  'profile.pro': 'Pro',
   'profile.edit': 'Edit profile',
   'profile.share': 'Share',
 
@@ -458,6 +563,9 @@ const EN = {
   'lists.addedShort': 'Game added.',
   'lists.deleted': 'List deleted.',
   'lists.confirmDelete': 'Delete this list?',
+  'lists.clone': 'Clone list',
+  'lists.cloned': 'List cloned to your profile.',
+  'lists.clonePro': 'Cloning lists is a Pro feature.',
 
   /* Diary */
   'diary.title': 'My diary',
@@ -548,6 +656,62 @@ const EN = {
   'onboard.start': 'Get started',
   'onboard.haveAccount': 'I already have an account',
 
+  /* Stats */
+  'stats.title': 'Your stats',
+  'stats.subtitle': 'What your games say about you.',
+  'stats.totalGames': 'Games played',
+  'stats.rated': 'Rated',
+  'stats.reviews': 'Reviews',
+  'stats.avgRating': 'Average rating',
+  'stats.yearsActive': 'Active years',
+  'stats.genres': 'Genres',
+  'stats.studios': 'Studios',
+  'stats.decades': 'Decades',
+  'stats.platforms': 'Platforms',
+  'stats.ratings': 'Your ratings',
+  'stats.timeline': 'Last 12 months',
+  'stats.empty': 'Not enough data yet. Log a few games and come back.',
+  'stats.lockedTitle': 'Full stats are a Pro feature',
+  'stats.lockedText': 'Subscribers see genres, studios, decades and the whole diary history all year. On the free plan, this opens in December.',
+  'stats.lockedCta': 'See Pro',
+  'stats.seasonOpen': 'The December recap is open to everyone.',
+  'stats.proBadge': 'Pro',
+  'stats.freeBadge': 'Free plan',
+  'stats.proUntil': 'Pro until {date}',
+  'stats.proForever': 'Pro with no expiry',
+  'stats.view': 'View stats',
+
+  /* Pro plan */
+  'pro.title': 'Savepoint Pro',
+  'pro.tagline': 'For people who take the list seriously.',
+  'pro.current': "You're already Pro",
+  'pro.free': 'Free plan',
+  'pro.cta': 'Subscribe to Pro',
+  'pro.soon': "Checkout isn't open yet. For now, Pro is granted manually.",
+  'pro.feature.stats.title': 'Stats all year',
+  'pro.feature.stats.text': 'Genres, studios, decades and the full diary history, always open.',
+  'pro.feature.favorites.title': 'Up to 8 favorites',
+  'pro.feature.favorites.text': 'Twice the room to show what you love on your profile.',
+  'pro.feature.clone.title': 'Clone lists',
+  'pro.feature.clone.text': "Copy someone's list into your account and make it yours.",
+  'pro.feature.badge.title': 'Pro badge',
+  'pro.feature.badge.text': 'A mark on your profile, right next to your name.',
+  'pro.feature.ads.title': 'No ads',
+  'pro.feature.ads.text': "Removes the app's only ad slot.",
+
+  /* Ad */
+  'ad.label': 'Sponsored',
+  'ad.close': 'Close ad',
+  'ad.pro.title': 'Savepoint Pro',
+  'ad.pro.body': 'Stats all year, more favorites and no ads.',
+  'ad.pro.cta': 'See Pro',
+  'ad.stats.title': 'Your stats',
+  'ad.stats.body': 'Find your most played genres, studios and decades.',
+  'ad.stats.cta': 'Open',
+  'ad.invite.title': 'The community is playing',
+  'ad.invite.body': 'See what everyone else is logging and rating.',
+  'ad.invite.cta': 'Take a look',
+
   /* Errors */
   'error.offline': 'No connection to the server. Check your internet.',
   'error.badResponse': 'Unexpected response from the server.',
@@ -633,4 +797,12 @@ export function monthYear(month) {
   const date = new Date(`${month}-02T12:00:00`);
   if (Number.isNaN(date.getTime())) return month;
   return date.toLocaleDateString(current, { month: 'long', year: 'numeric' });
+}
+
+/** Rótulo curto para eixo de gráfico: "mar" / "Mar". */
+export function monthShort(month) {
+  if (!month) return '';
+  const date = new Date(`${month}-02T12:00:00`);
+  if (Number.isNaN(date.getTime())) return month;
+  return date.toLocaleDateString(current, { month: 'short' }).replace('.', '');
 }

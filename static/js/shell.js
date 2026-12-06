@@ -6,6 +6,7 @@ import { t, LANGS, getLang, setLang, normalizeLang } from './i18n.js';
 const NAV = [
   { href: '/', key: 'nav.home', icon: 'home' },
   { href: '/explorar', key: 'nav.explore', icon: 'search' },
+  { href: '/estatisticas', key: 'nav.stats', icon: 'grid' },
   { href: '/diario', key: 'nav.diary', icon: 'calendar' },
   { href: '/quero-jogar', key: 'nav.watchlist', icon: 'bookmark' },
   { href: '/listas', key: 'nav.lists', icon: 'list' },

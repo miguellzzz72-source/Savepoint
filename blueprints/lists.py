@@ -3,7 +3,7 @@
 from flask import Blueprint, jsonify, request, session
 
 import db
-from common import auth, current_user_id, data, err, page, paginate
+from common import auth, current_user_id, data, err, page, paginate, plan_of
 
 bp = Blueprint('lists', __name__)
 
@@ -133,3 +133,30 @@ def like_list(list_id):
         else:
             conn.execute('INSERT INTO list_likes(user_id, list_id) VALUES (?,?)', (uid, list_id))
     return jsonify(ok=True)
+
+
+@bp.route('/api/lists/<int:list_id>/clone', methods=['POST'])
+@auth
+def clone_list(list_id):
+    """Copia uma lista pública para a conta de quem clona. Recurso do Pro."""
+    uid = session['uid']
+    found = db.one('SELECT * FROM lists WHERE id=?', (list_id,))
+    if not found or (not found['public'] and found['user_id'] != uid):
+        return err('Lista não encontrada.', 404)
+    if found['user_id'] == uid:
+        return err('Essa lista já é sua.')
+    if not plan_of(uid)[1]:
+        return err('Clonar listas é um recurso do plano Pro.', 403)
+
+    title = f"Cópia de {found['title']}"[:100]
+    with db.transaction() as conn:
+        new_id = conn.execute(
+            'INSERT INTO lists(user_id, title, description, public) VALUES (?,?,?,1)',
+            (uid, title, found['description']),
+        ).lastrowid
+        conn.execute(
+            """INSERT INTO list_films(list_id, film_id, position)
+               SELECT ?, film_id, position FROM list_films WHERE list_id=? ORDER BY position""",
+            (new_id, list_id),
+        )
+    return jsonify(id=new_id)

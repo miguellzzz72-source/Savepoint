@@ -8,7 +8,7 @@ from flask import Blueprint, Response, jsonify, request, session
 from PIL import Image, UnidentifiedImageError
 
 import db
-from common import auth, data, err, page, paginate
+from common import auth, data, err, favorite_limit, page, paginate
 
 bp = Blueprint('library', __name__)
 
@@ -173,9 +173,10 @@ def favorite(film_id):
         if found:
             conn.execute('DELETE FROM favorites WHERE user_id=? AND film_id=?', (uid, film_id))
         else:
+            limit = favorite_limit(uid)
             count = conn.execute('SELECT count(*) FROM favorites WHERE user_id=?', (uid,)).fetchone()[0]
-            if count >= 4:
-                return err('Você pode escolher até quatro favoritos.')
+            if count >= limit:
+                return err(f'Você pode escolher até {limit} favoritos.')
             conn.execute(
                 'INSERT INTO favorites(user_id, film_id, position) VALUES (?,?,?)', (uid, film_id, count)
             )

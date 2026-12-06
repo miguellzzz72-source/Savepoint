@@ -149,5 +149,70 @@ check('texto do estado vazio traduzido', i18n.t('profile.favoritesEmpty').includ
 i18n.setLang('en');
 check('texto do estado vazio em inglês', i18n.t('profile.favoritesEmpty').includes('four'));
 
+console.log('\n11. Busca unificada');
+i18n.setLang('pt-BR');
+const buscaGta = text(await screens.explore(new URLSearchParams('q=gta')));
+check('título da busca em português', buscaGta.includes('Explorar') || buscaGta.includes('Buscar'));
+check('bloco "Jogos"', buscaGta.includes('Jogos'));
+check('achou Grand Theft Auto pelo apelido', /Grand Theft Auto/i.test(buscaGta));
+check('não é o catálogo inteiro', buscaGta.length < homePt.length * 3);
+
+const buscaElden = text(await screens.explore(new URLSearchParams('q=elden')));
+check('traz bloco "Avaliações"', buscaElden.includes('Avaliações'), buscaElden.slice(0, 120));
+check('achou ELDEN RING', /ELDEN RING/i.test(buscaElden));
+
+const buscaNada = text(await screens.explore(new URLSearchParams('q=zzzqqqxxx')));
+check('termo sem resultado mostra vazio', buscaNada.includes('Nada encontrado'));
+check('o vazio cita o termo buscado', buscaNada.includes('zzzqqqxxx'));
+
+i18n.setLang('en');
+const buscaEn = text(await screens.explore(new URLSearchParams('q=gta')));
+check('bloco "Games" em inglês', buscaEn.includes('Games'));
+check('sem resquício em português na busca', !/Jogos|Avaliações|Pessoas/.test(buscaEn), buscaEn.slice(0, 80));
+
+/* --- login por cookie para as telas que exigem sessão -------------------- */
+console.log('\n12. Estatísticas e Pro');
+const CRED = { username: 'rendercheck', email: 'rendercheck@teste.dev', password: 'senha12345' };
+await realFetch(BASE + '/api/auth/register', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(CRED),
+}).catch(() => {});
+
+const loginRes = await realFetch(BASE + '/api/auth/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ login: CRED.username, password: CRED.password }),
+});
+const cookie = (loginRes.headers.getSetCookie?.() || [])
+  .map((line) => line.split(';')[0])
+  .join('; ');
+check('conseguiu sessão de teste', Boolean(cookie), cookie ? 'cookie ok' : 'sem cookie');
+
+globalThis.fetch = (url, opts = {}) => {
+  const full = url.startsWith('http') ? url : BASE + url;
+  const headers = { ...(opts.headers || {}), ...(cookie ? { Cookie: cookie } : {}) };
+  return realFetch(full, { ...opts, headers });
+};
+
+i18n.setLang('pt-BR');
+const statsPt = text(await screens.stats());
+check('título "Suas estatísticas"', statsPt.includes('Suas estatísticas'));
+check('mostra "Seu arquétipo"', statsPt.includes('Seu arquétipo'), statsPt.slice(0, 140));
+check('mostra "Um jogo com a sua cara"', statsPt.includes('Um jogo com a sua cara'));
+check('não sobra chave crua', !/stats\.[a-z]+|archetype\.[a-z]+/i.test(statsPt));
+
+i18n.setLang('en');
+const statsEn = text(await screens.stats());
+check('título em inglês', statsEn.includes('Your stats'), statsEn.slice(0, 140));
+check('sem resquício em português', !/estatísticas|arquétipo/i.test(statsEn));
+
+i18n.setLang('pt-BR');
+const proPt = text(await screens.pro());
+check('página do Pro abre', proPt.includes('Savepoint Pro'));
+check('lista as 5 vantagens', ['Estatísticas', 'favoritos', 'Clonar', 'Selo', 'Sem anúncio']
+  .every((word) => proPt.includes(word)), proPt.slice(0, 120));
+check('avisa que o pagamento não abriu', proPt.includes('ainda não está aberto'));
+
 console.log('\n' + (failures.length ? `${failures.length} FALHA(S): ${JSON.stringify(failures)}` : 'TUDO CERTO'));
 process.exit(failures.length ? 1 : 0);

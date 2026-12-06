@@ -34,6 +34,8 @@ const ROUTES = [
   { path: /^\/diario$/, render: () => screens.diary() },
   { path: /^\/quero-jogar$/, render: () => screens.watchlist() },
   { path: /^\/comunidade$/, render: () => screens.community() },
+  { path: /^\/estatisticas$/, render: () => screens.stats() },
+  { path: /^\/pro$/, render: () => screens.pro() },
   { path: /^\/notificacoes$/, render: () => screens.notifications() },
   { path: /^\/ajustes$/, render: () => screens.settings(), after: () => screens.bindSettings() },
 ];
@@ -193,6 +195,19 @@ const ACTIONS = {
       await send(`/lists/${el.dataset.list}`, 'POST', { film_id: Number(el.dataset.id), remove: true });
       render();
     } catch (error) { toast(error.message); }
+  },
+  'clone-list': async (el) => {
+    if (!(await requireUser())) return;
+    try {
+      const { id } = await send(`/lists/${el.dataset.id}/clone`, 'POST', {});
+      toast(t('lists.cloned'));
+      navigate(`/lista/${id}`);
+    } catch (error) {
+      toast(error.message);
+    }
+  },
+  'close-ad': (el) => {
+    el.closest('.adcard')?.remove();
   },
   'delete-diary': async (el) => {
     if (!confirm(t('diary.confirmDelete'))) return;

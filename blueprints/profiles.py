@@ -3,7 +3,7 @@
 from flask import Blueprint, jsonify, request, session
 
 import db
-from common import auth, current_user_id, data, err, normalize_language
+from common import auth, current_user_id, data, err, normalize_language, pro_active
 from blueprints.social import REVIEW_SELECT
 
 bp = Blueprint('profiles', __name__)
@@ -13,11 +13,13 @@ bp = Blueprint('profiles', __name__)
 def profile(user_id):
     uid = current_user_id()
     user = db.one(
-        'SELECT id, username, bio, location, created, avatar IS NOT NULL has_avatar, banner IS NOT NULL has_banner FROM users WHERE id=?',
+        'SELECT id, username, bio, location, created, plan, pro_until, '
+        'avatar IS NOT NULL has_avatar, banner IS NOT NULL has_banner FROM users WHERE id=?',
         (user_id,),
     )
     if not user:
         return err('Usuário não encontrado.', 404)
+    user['is_pro'] = pro_active(user)
 
     user['stats'] = db.one(
         """SELECT count(CASE WHEN watched=1 THEN 1 END) watched,
@@ -115,22 +117,68 @@ def update_profile():
     return jsonify(ok=True, lang=normalize_language(payload.get('lang')) if 'lang' in payload else None)
 
 
+# Apelidos que o catálogo não carrega no título. Só expandem quando o termo é
+# exatamente o apelido, e sempre em OR com a busca literal: nada é sequestrado.
+ALIASES = {
+    'gta': 'Grand Theft Auto',
+    'rdr': 'Red Dead Redemption',
+    'cod': 'Call of Duty',
+    'nfs': 'Need for Speed',
+    'pes': 'eFootball',
+    'fifa': 'EA SPORTS FC',
+    're': 'Resident Evil',
+    'ff': 'Final Fantasy',
+    'ac': "Assassin's Creed",
+}
+
+
 @bp.route('/api/search')
 def search():
+    """Busca única: jogos, reviews, listas e pessoas.
+
+    Cada grupo volta limitado: a tela mostra poucos de cada e o resto fica no
+    "ver tudo" da seção, para o resultado não virar uma parede de itens.
+    """
     term = request.args.get('q', '').strip()
     if not term:
-        return jsonify(users=[], lists=[], films=[])
+        return jsonify(users=[], lists=[], films=[], reviews=[])
+
     like = f'%{term}%'
-    return jsonify(
-        users=db.rows(
-            'SELECT id, username, avatar IS NOT NULL has_avatar FROM users WHERE username LIKE ? LIMIT 10',
-            (like,),
-        ),
-        lists=db.rows(
-            'SELECT id, title FROM lists WHERE public=1 AND title LIKE ? LIMIT 10', (like,)
-        ),
-        films=db.rows(
-            'SELECT id, title, poster, year FROM films WHERE title LIKE ? OR original LIKE ? LIMIT 10',
-            (like, like),
-        ),
+    prefix = f'{term}%'
+    uid = current_user_id()
+    expanded = ALIASES.get(term.lower())
+    film_like = f'%{expanded}%' if expanded else like
+
+    films = db.rows(
+        """SELECT id, title, poster, year, genre FROM films
+           WHERE title LIKE ? OR original LIKE ? OR title LIKE ?
+           ORDER BY (title LIKE ?) DESC, (title LIKE ?) DESC, rating DESC, title ASC
+           LIMIT 24""",
+        (like, like, film_like, prefix, film_like),
     )
+
+    # Review entra pelo texto ou pelo título do jogo, sempre pública.
+    reviews = db.rows(
+        REVIEW_SELECT
+        + """ WHERE e.public=1 AND (e.review LIKE ? OR f.title LIKE ? OR f.title LIKE ?)
+              ORDER BY (f.title LIKE ?) DESC, e.updated DESC LIMIT 6""",
+        (uid, like, like, film_like, film_like),
+    )
+
+    lists = db.rows(
+        """SELECT l.id, l.title, l.description, u.username,
+                  (SELECT count(*) FROM list_films WHERE list_id=l.id) count
+           FROM lists l JOIN users u ON u.id=l.user_id
+           WHERE l.public=1 AND (l.title LIKE ? OR l.description LIKE ?)
+           ORDER BY (l.title LIKE ?) DESC, count DESC LIMIT 6""",
+        (like, like, prefix),
+    )
+
+    users = db.rows(
+        """SELECT id, username, bio, avatar IS NOT NULL has_avatar
+           FROM users WHERE username LIKE ? OR bio LIKE ?
+           ORDER BY (username LIKE ?) DESC, username ASC LIMIT 6""",
+        (like, like, prefix),
+    )
+
+    return jsonify(films=films, reviews=reviews, lists=lists, users=users)

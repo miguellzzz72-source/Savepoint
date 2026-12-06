@@ -4,6 +4,7 @@ import hashlib
 import secrets
 import time
 from contextlib import closing
+from datetime import date
 from functools import wraps
 
 from flask import jsonify, request, session
@@ -102,3 +103,32 @@ def normalize_language(value):
     if raw.startswith('en'):
         return 'en'
     return None
+
+
+# --------------------------------------------------------------------------- #
+# Plano Pro                                                                   #
+# --------------------------------------------------------------------------- #
+
+# Favoritos: 4 na grade do perfil. Pro dobra para duas fileiras cheias.
+FAVORITES_FREE = 4
+FAVORITES_PRO = 8
+
+
+def pro_active(row):
+    """Pro vale enquanto `pro_until` não vence. Sem data = sem prazo."""
+    if not row or row.get('plan') != 'pro':
+        return False
+    until = row.get('pro_until')
+    if not until:
+        return True
+    return str(until)[:10] >= date.today().isoformat()
+
+
+def plan_of(user_id):
+    """Devolve (linha do plano, se o Pro está valendo agora)."""
+    row = db.one('SELECT plan, pro_until FROM users WHERE id=?', (user_id,)) or {}
+    return row, pro_active(row)
+
+
+def favorite_limit(user_id):
+    return FAVORITES_PRO if plan_of(user_id)[1] else FAVORITES_FREE

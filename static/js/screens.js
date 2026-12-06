@@ -4,7 +4,7 @@ import {
   $, $$, esc, icon, media, state, avatar, get, send, toast, sheet, closeSheet,
   poster, reviewCard, stars, when, plural, hydrateImages, filmById,
 } from './core.js';
-import { t, count, getLang, setLang, monthYear, LANGS, normalizeLang } from './i18n.js';
+import { t, count, getLang, setLang, monthYear, monthShort, LANGS, normalizeLang } from './i18n.js';
 
 const sectionHead = (title, link, label = null) =>
   `<div class="section__head"><h2 class="section__title">${title}</h2>${link ? `<a class="section__link" href="${link}">${label || t('common.seeAll')}</a>` : ''}</div>`;
@@ -31,6 +31,16 @@ export async function home() {
     get('/lists', 60000),
     get('/shelves', 120000).catch(() => []),
   ]);
+
+  // Anúncio: no máximo um por sessão, e some para quem assina.
+  let ad = null;
+  try {
+    if (!sessionStorage.getItem('savepoint.adSeen')) {
+      const payload = await get('/ad', 0);
+      ad = payload?.ad || null;
+      if (ad) sessionStorage.setItem('savepoint.adSeen', '1');
+    }
+  } catch { /* anúncio é opcional */ }
 
   // Combina atividade real, destaques externos e catálogo por nota: o trilho nunca fica vazio.
   const seen = new Set();
@@ -81,6 +91,18 @@ export async function home() {
     ${rail(shelf.items.map((f) => poster(f)))}
   </section>`).join('')}
 
+  ${ad ? `<aside class="adcard" id="adcard">
+    <span class="adcard__label">${t('ad.label')}</span>
+    <button class="adcard__close" data-act="close-ad" aria-label="${t('ad.close')}">${icon('close')}</button>
+    <div class="adcard__body">
+      <div>
+        <div class="adcard__title">${t(ad.title)}</div>
+        <p class="adcard__text">${t(ad.body)}</p>
+      </div>
+      <a class="btn btn--ghost btn--sm" href="${esc(ad.href)}">${t(ad.cta)}</a>
+    </div>
+  </aside>` : ''}
+
   <section class="section">
     ${sectionHead(t('home.popularLists'), '/listas')}
     ${topLists.length
@@ -108,29 +130,22 @@ let filmGenreFilter = '';
 export async function explore(params) {
   const query = params.get('q') || '';
   const genre = params.get('g') || '';
-  const path = `/films?q=${encodeURIComponent(query)}&genre=${encodeURIComponent(genre)}&limit=${FILM_PAGE}`;
+
+  // Com termo de busca a tela vira resultado agrupado; sem termo, catálogo.
+  if (query) return searchScreen(query);
+
+  const path = `/films?q=&genre=${encodeURIComponent(genre)}&limit=${FILM_PAGE}`;
   const [films, genreList] = await Promise.all([get(path, 15000), get('/genres', 60000)]);
 
   filmOffset = films.length;
-  filmTerm = query;
+  filmTerm = '';
   filmGenreFilter = genre;
   const featured = films[0];
 
   return `
-  <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
-    <h1 class="greeting" style="font-size:22px">${t('explore.title')}</h1>
-  </div>
-  <form id="explore-form" role="search" style="margin-bottom:14px">
-    <div class="input-group">
-      ${icon('search')}
-      <input class="input" name="q" value="${esc(query)}" placeholder="${t('explore.searchPlaceholder')}" autocomplete="off" aria-label="${t('explore.searchAria')}">
-    </div>
-  </form>
-  <div class="rail" style="gap:7px;margin-bottom:18px">
-    <a class="chip ${genre ? '' : 'chip--pink'}" href="/explorar${query ? `?q=${encodeURIComponent(query)}` : ''}">${t('explore.all')}</a>
-    ${genreList.map((g) => `<a class="chip ${genre === g.genre ? 'chip--pink' : ''}" href="/explorar?g=${encodeURIComponent(g.genre)}${query ? `&q=${encodeURIComponent(query)}` : ''}">${esc(g.genre)} <span class="muted">${g.count}</span></a>`).join('')}
-  </div>
-  ${featured && !query && !genre ? `<a class="spotlight" href="/jogo/${featured.id}">
+  ${exploreHead(query)}
+  ${genreChips(genreList, genre, '')}
+  ${featured && !genre ? `<a class="spotlight" href="/jogo/${featured.id}">
       <img data-fade src="${media(featured.backdrop || featured.poster)}" alt="">
       <div class="spotlight__shade"></div>
       <div class="spotlight__body">
@@ -139,12 +154,74 @@ export async function explore(params) {
       </div>
     </a>` : ''}
   <section class="section">
-    ${sectionHead(query || genre ? t('explore.results') : t('explore.catalog'), '')}
+    ${sectionHead(t('explore.catalog'), '')}
     ${films.length
       ? `<div class="grid-4" id="film-results">${films.map((f) => poster(f, { title: true })).join('')}</div>
          <div id="film-more" style="margin-top:16px">${films.length >= FILM_PAGE ? `<button class="btn btn--ghost btn--block" data-act="more-films">${t('common.loadMoreGames')}</button>` : ''}</div>`
       : emptyState(t('explore.nothingTitle'), t('explore.nothingText'))}
   </section>`;
+}
+
+const exploreHead = (query) => `
+  <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
+    <h1 class="greeting" style="font-size:22px">${t('explore.title')}</h1>
+  </div>
+  <form id="explore-form" role="search" style="margin-bottom:14px">
+    <div class="input-group">
+      ${icon('search')}
+      <input class="input" name="q" value="${esc(query)}" placeholder="${t('explore.searchPlaceholder')}" autocomplete="off" aria-label="${t('explore.searchAria')}">
+    </div>
+  </form>`;
+
+const genreChips = (genreList, active, query) => `
+  <div class="rail" style="gap:7px;margin-bottom:18px">
+    <a class="chip ${active ? '' : 'chip--pink'}" href="/explorar${query ? `?q=${encodeURIComponent(query)}` : ''}">${t('explore.all')}</a>
+    ${genreList.map((g) => `<a class="chip ${active === g.genre ? 'chip--pink' : ''}" href="/explorar?g=${encodeURIComponent(g.genre)}${query ? `&q=${encodeURIComponent(query)}` : ''}">${esc(g.genre)} <span class="muted">${g.count}</span></a>`).join('')}
+  </div>`;
+
+/* Busca única: jogos, avaliações, listas e pessoas em blocos curtos. */
+async function searchScreen(query) {
+  const found = await get(`/search?q=${encodeURIComponent(query)}`, 5000);
+  const films = found.films || [];
+  const reviews = found.reviews || [];
+  const lists = found.lists || [];
+  const people = found.users || [];
+  filmOffset = 0;
+  filmTerm = query;
+  filmGenreFilter = '';
+
+  const vazio = !films.length && !reviews.length && !lists.length && !people.length;
+
+  return `
+  ${exploreHead(query)}
+  ${vazio
+    ? emptyState(t('search.emptyTitle'), t('search.emptyText', { term: esc(query) }))
+    : `
+  ${films.length ? `<section class="section">
+    ${sectionHead(t('search.games'), '')}
+    <div class="grid-4">${films.slice(0, 8).map((f) => poster(f, { title: true })).join('')}</div>
+  </section>` : ''}
+
+  ${reviews.length ? `<section class="section">
+    ${sectionHead(t('search.reviews'), '')}
+    ${reviews.slice(0, 3).map(reviewCard).join('')}
+  </section>` : ''}
+
+  ${lists.length ? `<section class="section">
+    ${sectionHead(t('search.lists'), '')}
+    ${lists.slice(0, 3).map((l) => `<a class="listrow" href="/lista/${l.id}">
+      <div><div class="listrow__title">${esc(l.title)}</div>
+      <div class="listrow__meta">${count(l.count, 'common.games')} · ${t('lists.by', { name: esc(l.username) })}</div></div>
+    </a>`).join('')}
+  </section>` : ''}
+
+  ${people.length ? `<section class="section">
+    ${sectionHead(t('search.people'), '')}
+    ${people.slice(0, 3).map((p) => `<a class="listrow" href="/perfil/${p.id}">
+      ${avatar({ id: p.id, username: p.username, has_avatar: p.has_avatar }, 'avatar--sm')}
+      <div><div class="listrow__title">${esc(p.username)}</div>${p.bio ? `<div class="listrow__meta">${esc(p.bio)}</div>` : ''}</div>
+    </a>`).join('')}
+  </section>` : ''}`}`;
 }
 
 export async function moreFilms(button) {
@@ -299,7 +376,7 @@ export async function profile(id) {
 
   <div class="profile-id">
     <div class="avatar-frame">${avatar({ id: u.id, username: u.username, has_avatar: u.has_avatar }, 'avatar--xl')}</div>
-    <h1>${name} <span class="profile-badge" title="${t('profile.member')}">✦</span></h1>
+    <h1>${name} <span class="profile-badge" title="${t('profile.member')}">✦</span>${u.is_pro ? `<span class="plan-pill plan-pill--pro">${t('profile.pro')}</span>` : ''}</h1>
     <div class="profile-links">
       <button data-act="connections" data-id="${u.id}" data-type="followers">${u.followers} <span>${t('connections.followers')}</span></button>
       <button data-act="connections" data-id="${u.id}" data-type="following">${u.following} <span>${t('connections.following')}</span></button>
@@ -463,8 +540,10 @@ export async function listDetail(id) {
 
   <div class="profile-actions" style="margin-top:14px">
     <button class="btn ${list.liked ? 'btn--ghost' : 'btn--pink'} btn--sm" data-act="like-list" data-id="${list.id}">${list.liked ? t('lists.liked') : t('lists.like')}</button>
-    ${mine ? `<button class="btn btn--ghost btn--sm" data-act="add-film-list" data-id="${list.id}">${icon('plus')} ${t('lists.addGame')}</button>
-              <button class="btn btn--ghost btn--sm" data-act="delete-list" data-id="${list.id}">${icon('trash')}</button>` : ''}
+    ${mine
+      ? `<button class="btn btn--ghost btn--sm" data-act="add-film-list" data-id="${list.id}">${icon('plus')} ${t('lists.addGame')}</button>
+         <button class="btn btn--ghost btn--sm" data-act="delete-list" data-id="${list.id}">${icon('trash')}</button>`
+      : `<button class="btn btn--ghost btn--sm" data-act="clone-list" data-id="${list.id}">${icon('list')} ${t('lists.clone')}</button>`}
   </div>
 
   <section class="section">
@@ -676,6 +755,139 @@ export async function notifications() {
         <div class="notif__body">${line(n)}<div class="notif__time">${when(n.at)}</div></div>
       </a>`).join('')
     : emptyState(t('notifications.emptyTitle'), t('notifications.emptyText'))}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Estatísticas                                                               */
+/* -------------------------------------------------------------------------- */
+
+/* Barras horizontais em CSS: sem biblioteca de gráfico, e o tema acompanha. */
+const barChart = (title, rows, format = (row) => row.label) => {
+  if (!rows.length) return '';
+  const max = Math.max(1, ...rows.map((row) => row.count));
+  return `<section class="section stats-block">
+    <div class="section__head"><h2 class="section__title">${title}</h2></div>
+    <div class="bars">
+      ${rows.map((row) => `<div class="bar">
+        <span class="bar__label">${esc(format(row))}</span>
+        <span class="bar__track"><b style="width:${Math.round((row.count / max) * 100)}%"></b></span>
+        <span class="bar__value">${row.count}</span>
+      </div>`).join('')}
+    </div>
+  </section>`;
+};
+
+/* Arquétipo e sugestão: as duas leituras "divertidas" do histórico. */
+const archetypeCard = (archetype, forYou) => {
+  if (!archetype) return '';
+  const name = t(`archetype.${archetype.key}`);
+  return `<section class="section stats-block">
+    <div class="section__head"><h2 class="section__title">${t('stats.archetype')}</h2></div>
+    <div class="archetype">
+      <div class="archetype__name">${esc(name)}</div>
+      <p class="archetype__line">${t('stats.archetypeLine', {
+        share: archetype.share,
+        genre: esc(archetype.genre),
+        name: esc(name),
+      })}</p>
+    </div>
+    ${forYou ? `<div class="section__head" style="margin-top:18px"><h2 class="section__title">${t('stats.forYou')}</h2></div>
+      <a class="listrow" href="/jogo/${forYou.id}">
+        <img data-fade src="${media(forYou.poster)}" alt="" style="width:38px;height:56px;border-radius:6px;object-fit:cover;flex:0 0 auto">
+        <div>
+          <div class="listrow__title">${esc(forYou.title)}</div>
+          <div class="listrow__meta">${esc(forYou.genre || '')}${forYou.year ? ` · ${forYou.year}` : ''}</div>
+          <div class="listrow__meta">${t('stats.forYouLine')}</div>
+        </div>
+      </a>` : ''}
+  </section>`;
+};
+
+const statsLocked = () => `<div class="lockcard">
+  <div class="lockcard__icon">${icon('lock')}</div>
+  <h3>${t('stats.lockedTitle')}</h3>
+  <p>${t('stats.lockedText')}</p>
+  <a class="btn btn--pink btn--sm" href="/pro">${t('stats.lockedCta')}</a>
+</div>`;
+
+export async function stats() {
+  if (!state.user) { location.assign('/login'); return ''; }
+  const data = await get('/stats', 10000);
+  const totals = data.totals || {};
+  const pro = Boolean(data.is_pro);
+
+  const planLine = pro
+    ? (data.pro_until ? t('stats.proUntil', { date: data.pro_until.slice(0, 10) }) : t('stats.proForever'))
+    : t('stats.freeBadge');
+
+  const stat = (value, label) =>
+    `<div class="stat"><div class="stat__num">${value ?? 0}</div><div class="stat__label">${label}</div></div>`;
+
+  const empty = !totals.games;
+
+  return `
+  <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
+    <h1 style="font-size:22px;font-weight:700">${t('stats.title')}</h1>
+    ${pro
+      ? `<span class="plan-pill plan-pill--pro" style="margin-left:auto">${icon('star')} ${t('stats.proBadge')}</span>`
+      : `<a class="plan-pill" href="/pro" style="margin-left:auto">${t('stats.freeBadge')}</a>`}
+  </div>
+  <p class="muted" style="font-size:12px;margin:-4px 0 18px">${esc(planLine)}</p>
+
+  ${empty
+    ? emptyState(t('stats.title'), t('stats.empty'), `<a class="btn btn--pink btn--sm" href="/explorar">${t('home.chooseGame')}</a>`)
+    : `<div class="profile-stats" style="margin-bottom:6px">
+        ${stat(totals.games, t('stats.totalGames'))}
+        ${stat(totals.rated, t('stats.rated'))}
+        ${stat(totals.reviews, t('stats.reviews'))}
+        ${stat(totals.avg_rating ?? '—', t('stats.avgRating'))}
+      </div>
+      ${data.unlocked ? '' : statsLocked()}
+      ${data.unlocked_by_season ? `<p class="muted" style="font-size:11px;margin-bottom:14px">${t('stats.seasonOpen')}</p>` : ''}
+      ${archetypeCard(data.archetype, data.for_you)}
+      ${barChart(t('stats.genres'), data.genres || [])}
+      ${barChart(t('stats.studios'), data.studios || [])}
+      ${barChart(t('stats.decades'), data.decades || [], (row) => `${row.decade}s`)}
+      ${barChart(t('stats.ratings'), data.ratings || [], (row) => `${row.rating} ★`)}
+      ${barChart(t('stats.timeline'), data.timeline || [], (row) => monthShort(row.month))}
+      ${barChart(t('stats.platforms'), data.platforms || [])}`}
+  `;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Plano Pro                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export async function pro() {
+  const data = state.user ? await get('/stats', 10000).catch(() => null) : null;
+  const isPro = Boolean(data?.is_pro);
+  const feature = (name) => `<div class="procard">
+    <div class="procard__body">
+      <h3>${t(`pro.feature.${name}.title`)}</h3>
+      <p>${t(`pro.feature.${name}.text`)}</p>
+    </div>
+  </div>`;
+
+  return `
+  <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
+    <button class="icon-btn" data-act="back" aria-label="${t('common.back')}">${icon('back')}</button>
+    <h1 style="font-size:22px;font-weight:700">${t('pro.title')}</h1>
+  </div>
+  <p class="muted" style="font-size:12.5px;margin:-4px 0 20px">${t('pro.tagline')}</p>
+
+  ${isPro
+    ? `<div class="lockcard" style="border-color:rgba(243,169,174,.4)">
+        <div class="lockcard__icon" style="color:var(--pink)">${icon('star')}</div>
+        <h3>${t('pro.current')}</h3>
+        <p>${data?.pro_until ? esc(t('stats.proUntil', { date: data.pro_until.slice(0, 10) })) : t('stats.proForever')}</p>
+        <a class="btn btn--ghost btn--sm" href="/estatisticas">${t('stats.view')}</a>
+      </div>`
+    : ''}
+
+  ${['stats', 'favorites', 'clone', 'badge', 'ads'].map(feature).join('')}
+
+  ${isPro ? '' : `<button class="btn btn--pink btn--block" type="button" disabled style="margin-top:20px;opacity:.6">${t('pro.cta')}</button>
+  <p class="muted" style="font-size:10.5px;text-align:center;margin-top:10px">${t('pro.soon')}</p>`}`;
 }
 
 /* -------------------------------------------------------------------------- */

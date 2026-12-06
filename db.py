@@ -328,6 +328,14 @@ def _gta_classics(conn):
         )
 
 
+def _pro_plan(conn):
+    """Plano do usuário. `pro_until` vazio significa Pro sem prazo."""
+    if not _has_column(conn, 'users', 'plan'):
+        conn.execute("ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'")
+    if not _has_column(conn, 'users', 'pro_until'):
+        conn.execute('ALTER TABLE users ADD COLUMN pro_until TEXT')
+
+
 MIGRATIONS = [
     ('0001_baseline', _baseline),
     ('0002_diary_history', _diary_history),
@@ -338,6 +346,7 @@ MIGRATIONS = [
     ('0007_profile_banner', _profile_banner),
     ('0008_user_language', _user_language),
     ('0009_gta_classics', _gta_classics),
+    ('0010_pro_plan', _pro_plan),
 ]
 
 

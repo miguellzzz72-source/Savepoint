@@ -13,7 +13,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
-from common import create_login, data, err, normalize_language, throttle, DEFAULT_LANGUAGE
+from common import create_login, data, err, normalize_language, pro_active, throttle, DEFAULT_LANGUAGE
 
 bp = Blueprint('auth', __name__)
 
@@ -24,11 +24,14 @@ EMAIL = re.compile(r'[^@\s]+@[^@\s]+\.[^@\s]+')
 @bp.route('/api/session')
 def current():
     user = db.one(
-        'SELECT id, username, email, bio, location, lang, '
+        'SELECT id, username, email, bio, location, lang, plan, pro_until, '
         'avatar IS NOT NULL has_avatar, banner IS NOT NULL has_banner '
         'FROM users WHERE id=?',
         (session.get('uid', 0),),
     )
+    if user:
+        # `is_pro` já resolvido: o cliente não repete a regra de expiração.
+        user['is_pro'] = pro_active(user)
     return jsonify(user=user)
 
 

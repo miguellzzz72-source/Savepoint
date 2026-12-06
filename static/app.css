@@ -906,8 +906,7 @@ body[data-view="immersive"] .topbar { display: none; }
 .auth__switch a { color: var(--pink); font-weight: 600; }
 .auth__aux { font-size: 10.5px; color: var(--muted); text-align: right; margin-top: -4px; margin-bottom: 8px; }
 
-/* Seletor de idioma: usado nas telas de entrada e nos ajustes. */
-.lang-switch {
+/* Seletor de idioma: usado nas telas de entrada e nos ajustes. */.lang-switch {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -1222,8 +1221,7 @@ button.listrow {
 }
 button.listrow:hover { background: rgba(255, 255, 255, .03); }
 
-.listrow .listrow__covers { flex: 0 0 auto; }
-.listrow > img { flex: 0 0 auto; }
+.listrow .listrow__covers { flex: 0 0 auto; }.listrow > img { flex: 0 0 auto; }
 
 /* Telas sem casca (entrada, cadastro, recuperação). */
 body[data-shell="off"] .sidebar,
@@ -1473,4 +1471,173 @@ body[data-shell="off"] .view {
   .profile-banner { height: 280px; border-radius: 0 0 24px 24px; }
   .avatar-frame { width: 96px; height: 96px; }
   .profile-id { margin-top: -56px; }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Plano Pro e estatísticas                                                   */
+/* -------------------------------------------------------------------------- */
+
+.plan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .04);
+  text-decoration: none;
+  vertical-align: middle;
+}
+.plan-pill svg { width: 12px; height: 12px; }
+.plan-pill--pro {
+  color: #1a1013;
+  background: var(--pink);
+  border-color: transparent;
+}
+
+/* Barras horizontais dos gráficos. */
+.stats-block { margin-top: 22px; }
+.bars { display: flex; flex-direction: column; gap: 9px; }
+.bar {
+  display: grid;
+  grid-template-columns: minmax(72px, 34%) 1fr 28px;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+.bar__label {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar__track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  overflow: hidden;
+}
+.bar__track b {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(243, 169, 174, .55), var(--pink));
+  min-width: 4px;
+}
+.bar__value {
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cartão de bloqueio (grátis fora de dezembro). */
+.lockcard {
+  margin: 18px 0 4px;
+  padding: 22px 18px;
+  border-radius: 16px;
+  border: 1px dashed rgba(255, 255, 255, .16);
+  background: rgba(255, 255, 255, .03);
+  text-align: center;
+}
+.lockcard__icon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+  color: var(--muted);
+}
+.lockcard__icon svg { width: 22px; height: 22px; }
+.lockcard h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.lockcard p {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  max-width: 34ch;
+  margin: 0 auto 14px;
+}
+
+/* Lista de recursos do Pro. */
+.procard {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(255, 255, 255, .07);
+  margin-bottom: 9px;
+}
+.procard h3 { font-size: 12.5px; font-weight: 700; margin-bottom: 4px; }
+.procard p { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+/* Anúncio: um cartão sóbrio, fácil de fechar. */
+.adcard {
+  position: relative;
+  margin: 20px 0;
+  padding: 14px 16px 15px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(255, 255, 255, .03);
+}
+.adcard__label {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: .8;
+  margin-bottom: 8px;
+}
+.adcard__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.adcard__close:hover { color: var(--ink-2); background: rgba(255, 255, 255, .06); }
+.adcard__close svg { width: 13px; height: 13px; }
+.adcard__body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+}
+.adcard__title { font-size: 12.5px; font-weight: 700; margin-bottom: 3px; }
+.adcard__text {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.45;
+  max-width: 40ch;
+}
+.adcard__body .btn { flex: 0 0 auto; }
+
+/* Arquétipo: leitura do gênero dominante, com a conta à vista. */
+.archetype {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(243, 169, 174, .12), rgba(255, 255, 255, .03));
+  border: 1px solid rgba(243, 169, 174, .22);
+}
+.archetype__name {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  color: var(--pink);
+}
+.archetype__line {
+  margin-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  max-width: 46ch;
 }
