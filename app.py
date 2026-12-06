@@ -77,6 +77,25 @@ def create_app():
     return app
 
 
+def public_hosts(request):
+    """Hosts que valem como origem legítima para as mutações.
+
+    Atrás do proxy da hospedagem o `Host` que chega aqui é o interno, enquanto
+    o navegador manda o domínio público no `Origin`. Comparar os dois direto
+    reprovava todo POST do navegador com "Origem não autorizada". O proxy diz
+    o domínio real no `X-Forwarded-Host`; `PUBLIC_HOST` cobre o caso de ele
+    não repassar nada.
+    """
+    hosts = {request.host}
+    forwarded = request.headers.get('X-Forwarded-Host', '')
+    if forwarded:
+        hosts.add(forwarded.split(',')[0].strip())
+    for host in os.environ.get('PUBLIC_HOST', '').split(','):
+        if host.strip():
+            hosts.add(host.strip())
+    return {host.lower() for host in hosts if host}
+
+
 def register_hooks(app):
     @app.before_request
     def protect_mutations():
@@ -93,7 +112,7 @@ def register_hooks(app):
         if request.path.startswith('/api/') and request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
             origin = request.headers.get('Origin')
             # Formulário cross-origin é rejeitado; JSON exige preflight.
-            if origin and urlparse(origin).netloc != request.host:
+            if origin and urlparse(origin).netloc.lower() not in public_hosts(request):
                 return jsonify(error='Origem não autorizada.'), 403
             if request.method != 'DELETE' and not request.is_json:
                 return jsonify(error='Requisição inválida.'), 415

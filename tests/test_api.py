@@ -102,4 +102,18 @@ class SavepointTest(unittest.TestCase):
   self.assertEqual(self.a.post('/api/profile',json={'bio':'x'},headers={'Origin':'https://evil.example'}).status_code,403)
   cookie=self.a.get_cookie('savepoint_session').value;self.post(self.a,'/api/auth/logout',{});self.a.set_cookie('savepoint_session',cookie)
   self.assertIsNone(self.a.get('/api/session').json['user'])
+ def test_origin_behind_proxy(self):
+  # Atrás do proxy o Host chega interno e o domínio público vem no
+  # X-Forwarded-Host. Comparar só com request.host reprovava o navegador.
+  r=self.a.post('/api/profile',json={'bio':'x'},
+                headers={'Origin':'https://savepoint.example','X-Forwarded-Host':'savepoint.example'})
+  self.assertLess(r.status_code,300,r.data)
+  # Origem de outro site continua barrada, mesmo com o encaminhamento presente.
+  r=self.a.post('/api/profile',json={'bio':'x'},
+                headers={'Origin':'https://outro.example','X-Forwarded-Host':'savepoint.example'})
+  self.assertEqual(r.status_code,403)
+  # PUBLIC_HOST cobre o proxy que não repassa X-Forwarded-Host.
+  with patch.dict(os.environ,{'PUBLIC_HOST':'savepoint.example'}):
+   r=self.a.post('/api/profile',json={'bio':'x'},headers={'Origin':'https://savepoint.example'})
+   self.assertLess(r.status_code,300,r.data)
 if __name__=='__main__': unittest.main()
