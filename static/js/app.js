@@ -34,6 +34,7 @@ const ROUTES = [
   { path: /^\/diario$/, render: () => screens.diary() },
   { path: /^\/quero-jogar$/, render: () => screens.watchlist() },
   { path: /^\/comunidade$/, render: () => screens.community() },
+  { path: /^\/pessoas$/, render: () => screens.people() },
   { path: /^\/estatisticas$/, render: () => screens.stats() },
   { path: /^\/pro$/, render: () => screens.pro() },
   { path: /^\/notificacoes$/, render: () => screens.notifications() },
@@ -170,8 +171,19 @@ const ACTIONS = {
   },
   follow: async (el) => {
     if (!(await requireUser())) return;
+    const was = el.dataset.following === '1';
     try {
       await send(`/follow/${el.dataset.id}`);
+      toast(was ? t('toast.unfollowed') : t('toast.followed'));
+      // Dentro de uma folha o render não alcança o botão: a folha fica por
+      // cima e o rótulo velho continuaria à vista. Atualiza no lugar.
+      if (el.closest('#sheet-root')) {
+        const now = !was;
+        el.dataset.following = now ? '1' : '0';
+        el.textContent = now ? t('profile.following') : t('profile.follow');
+        el.classList.toggle('btn--pink', !now);
+        el.classList.toggle('btn--ghost', now);
+      }
       render();
     } catch (error) { toast(error.message); }
   },

@@ -1223,6 +1223,33 @@ button.listrow:hover { background: rgba(255, 255, 255, .03); }
 
 .listrow .listrow__covers { flex: 0 0 auto; }.listrow > img { flex: 0 0 auto; }
 
+/* Pessoa com botão de seguir: link e botão lado a lado, nunca aninhados. */
+.personrow { gap: 10px; }
+.personrow__link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+}
+.personrow__link:hover .listrow__title { color: var(--pink); }
+.personrow__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.personrow__text .listrow__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.personrow .btn { flex: 0 0 auto; }
+.personrow .plan-pill { font-size: 8px; padding: 1px 5px; }
+
 /* Telas sem casca (entrada, cadastro, recuperação). */
 body[data-shell="off"] .sidebar,
 body[data-shell="off"] .tabbar,
@@ -1424,6 +1451,21 @@ body[data-shell="off"] .view {
   padding-bottom: 2px;
 }
 .profile-links button span { color: var(--muted); }
+.profile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.profile-actions .btn { min-width: 104px; justify-content: center; }
+.profile-followsyou {
+  font-size: 10px;
+  color: var(--muted);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
 .profile-bio {
   font-size: 10.5px;
   color: var(--muted);

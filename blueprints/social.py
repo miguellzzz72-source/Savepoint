@@ -3,7 +3,7 @@
 from flask import Blueprint, jsonify, request, session
 
 import db
-from common import auth, current_user_id, data, err, page, paginate
+from common import auth, current_user_id, data, err, page, paginate, pro_active
 
 bp = Blueprint('social', __name__)
 
@@ -141,17 +141,37 @@ def follow(user_id):
 def connections(user_id):
     if not db.one('SELECT id FROM users WHERE id=?', (user_id,)):
         return err('Usuário não encontrado.', 404)
+
+    # `is_following` por linha é o que permite seguir de dentro da lista, sem
+    # abrir cada perfil. Sem sessão, tudo aparece como não seguido.
+    uid = current_user_id() or 0
+    columns = """u.id, u.username, u.avatar IS NOT NULL has_avatar, u.bio,
+                 u.plan, u.pro_until,
+                 (SELECT count(*) FROM follows f3 WHERE f3.following=u.id) followers,
+                 EXISTS (SELECT 1 FROM follows f2
+                         WHERE f2.follower=? AND f2.following=u.id) is_following"""
+
     if request.args.get('type') == 'following':
-        return jsonify(db.rows(
-            """SELECT u.id, u.username, u.avatar IS NOT NULL has_avatar FROM follows f
-               JOIN users u ON u.id=f.following WHERE f.follower=? ORDER BY u.username LIMIT 100""",
-            (user_id,),
-        ))
-    return jsonify(db.rows(
-        """SELECT u.id, u.username, u.avatar IS NOT NULL has_avatar FROM follows f
-           JOIN users u ON u.id=f.follower WHERE f.following=? ORDER BY u.username LIMIT 100""",
-        (user_id,),
-    ))
+        rows = db.rows(
+            f"""SELECT {columns} FROM follows f
+                JOIN users u ON u.id=f.following
+                WHERE f.follower=? ORDER BY u.username LIMIT 100""",
+            (uid, user_id),
+        )
+    else:
+        rows = db.rows(
+            f"""SELECT {columns} FROM follows f
+                JOIN users u ON u.id=f.follower
+                WHERE f.following=? ORDER BY u.username LIMIT 100""",
+            (uid, user_id),
+        )
+
+    for row in rows:
+        row['is_following'] = bool(row['is_following'])
+        row['is_pro'] = pro_active(row)
+        row.pop('plan', None)
+        row.pop('pro_until', None)
+    return jsonify(rows)
 
 
 @bp.route('/api/notifications')

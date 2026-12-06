@@ -20,6 +20,37 @@ const listCard = (list) => `<a class="listcard" href="/lista/${list.id}">
   <div class="listcard__meta">${count(list.count, 'common.games')} · ${esc(list.username === 'savepoint.editorial' ? t('lists.editorial') : list.username)}</div>
 </a>`;
 
+/* Seguir aparece no perfil, nas listas de conexões e nas sugestões. O estado
+   vem sempre do servidor (`is_following`); o botão só reflete e avisa. */
+const followButton = (person, extra = '') => {
+  if (!person || state.user?.id === person.id) return '';
+  const following = Boolean(person.is_following);
+  const label = following
+    ? t('profile.following')
+    : (person.follows_you ? t('profile.followBack') : t('profile.follow'));
+  return `<button class="btn ${following ? 'btn--ghost' : 'btn--pink'} btn--sm ${extra}"
+    data-act="follow" data-id="${person.id}" data-following="${following ? 1 : 0}">${label}</button>`;
+};
+
+/* Linha de pessoa com botão de seguir: usada na aba de conexões e nas
+   sugestões. O link e o botão são irmãos, nunca aninhados. */
+const personRow = (person, meta = '', linkAttr = '') => `<div class="listrow personrow">
+  <a class="personrow__link" href="/perfil/${person.id}" ${linkAttr}>
+    ${avatar({ id: person.id, username: person.username, has_avatar: person.has_avatar }, 'avatar--sm')}
+    <span class="personrow__text">
+      <span class="listrow__title">${esc(person.username)}${person.is_pro ? `<span class="plan-pill plan-pill--pro">${t('profile.pro')}</span>` : ''}</span>
+      ${meta ? `<span class="listrow__meta">${meta}</span>` : ''}
+    </span>
+  </a>
+  ${followButton(person)}
+</div>`;
+
+/* "3 seguidores · 12 jogos" — o que dá motivo para clicar no perfil. */
+const personMeta = (person) => [
+  count(person.followers || 0, 'people.follower'),
+  person.games ? count(person.games, 'common.games') : '',
+].filter(Boolean).join(' · ');
+
 /* -------------------------------------------------------------------------- */
 /* Início                                                                     */
 /* -------------------------------------------------------------------------- */
@@ -381,6 +412,10 @@ export async function profile(id) {
       <button data-act="connections" data-id="${u.id}" data-type="followers">${u.followers} <span>${t('connections.followers')}</span></button>
       <button data-act="connections" data-id="${u.id}" data-type="following">${u.following} <span>${t('connections.following')}</span></button>
     </div>
+    ${isMe ? '' : `<div class="profile-actions">
+      ${followButton(u)}
+      ${u.follows_you ? `<span class="profile-followsyou">${t('profile.followsYou')}</span>` : ''}
+    </div>`}
     ${u.bio ? `<p class="profile-bio">${esc(u.bio)}${u.location ? ` · ${esc(u.location)}` : ''}</p>` : ''}
   </div>
 
@@ -701,17 +736,42 @@ const PAGE = 30;
 let reviewOffset = 0;
 
 export async function community() {
-  const reviews = await get(`/reviews?limit=${PAGE}`, 15000);
+  const [reviews, people] = await Promise.all([
+    get(`/reviews?limit=${PAGE}`, 15000),
+    state.user ? get('/people?limit=4', 15000).catch(() => []) : Promise.resolve([]),
+  ]);
   reviewOffset = reviews.length;
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
     <h1 style="font-size:22px;font-weight:700">${t('community.title')}</h1>
     ${state.user ? `<a class="btn btn--ghost btn--sm" href="/notificacoes" style="margin-left:auto">${icon('bell')}</a>` : ''}
   </div>
+  ${people.length ? `<section class="section">
+    <div class="section__head">
+      <h2 class="section__title">${t('people.title')}</h2>
+      <a class="section__link" href="/pessoas">${t('common.seeAll')}</a>
+    </div>
+    ${people.map((person) => personRow(person, personMeta(person))).join('')}
+  </section>` : ''}
   ${reviews.length
     ? `<div id="review-feed">${reviews.map(reviewCard).join('')}</div>
        <div id="review-more" style="margin-top:14px">${reviews.length >= PAGE ? `<button class="btn btn--ghost btn--block" data-act="more-reviews">${t('common.loadMore')}</button>` : ''}</div>`
     : emptyState(t('community.emptyTitle'), t('community.emptyText'), `<a class="btn btn--pink btn--sm" href="/explorar">${t('community.seeGames')}</a>`)}`;
+}
+
+/* Descoberta de perfis. A busca já acha por nome; esta tela serve para quem
+   ainda não sabe o nome de ninguém. */
+export async function people() {
+  const list = await get('/people?limit=30', 10000);
+  return `
+  <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
+    <button class="icon-btn" data-act="back" aria-label="${t('common.back')}">${icon('back')}</button>
+    <h1 style="font-size:22px;font-weight:700">${t('people.title')}</h1>
+  </div>
+  <p class="muted" style="font-size:12px;margin:-4px 0 16px">${t('people.subtitle')}</p>
+  ${list.length
+    ? list.map((person) => personRow(person, personMeta(person))).join('')
+    : emptyState(t('people.title'), t('people.empty'))}`;
 }
 
 export async function moreReviews(button) {
@@ -1028,20 +1088,10 @@ export async function connectionsSheet(id, type) {
   const title = type === 'following' ? t('connections.following') : t('connections.followers');
   sheet(`<div class="sheet__head"><h2 class="sheet__title">${title}</h2><button class="icon-btn" data-sheet-close aria-label="${t('common.close')}">${icon('close')}</button></div>
     ${people.length
-      ? people.map((person) => `<a class="listrow" href="/perfil/${person.id}" data-sheet-close>
-          ${avatar({ id: person.id, username: person.username, has_avatar: person.has_avatar }, 'avatar--sm')}
-          <div><div class="listrow__title">${esc(person.username)}</div></div>
-        </a>`).join('')
-      : `<p class="muted" style="font-size:12px">${t('connections.empty')}</p>`}`, {
-    onMount: (panel, close) => {
-      panel.querySelectorAll('a[data-sheet-close]').forEach((link) => {
-        link.addEventListener('click', (event) => {
-          event.preventDefault();
-          const href = link.getAttribute('href');
-          close();
-          location.assign(href);
-        });
-      });
-    },
-  });
+      ? people.map((person) => personRow(
+        person,
+        count(person.followers || 0, 'people.follower'),
+        'data-sheet-close',
+      )).join('')
+      : `<p class="muted" style="font-size:12px">${t('connections.empty')}</p>`}`);
 }

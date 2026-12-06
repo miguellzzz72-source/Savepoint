@@ -11,6 +11,7 @@ const NAV = [
   { href: '/quero-jogar', key: 'nav.watchlist', icon: 'bookmark' },
   { href: '/listas', key: 'nav.lists', icon: 'list' },
   { href: '/comunidade', key: 'nav.community', icon: 'eye' },
+  { href: '/pessoas', key: 'nav.people', icon: 'user' },
   { href: '/notificacoes', key: 'nav.notifications', icon: 'bell' },
   { href: '/ajustes', key: 'nav.settings', icon: 'settings' },
 ];

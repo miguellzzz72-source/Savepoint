@@ -37,6 +37,11 @@ def profile(user_id):
     user['is_following'] = bool(
         db.one('SELECT 1 FROM follows WHERE follower=? AND following=?', (uid, user_id))
     )
+    # "Segue você" evita a leitura errada de perfil alheio: sem isso o botão
+    # "Seguir" parece que a relação nunca existiu dos dois lados.
+    user['follows_you'] = bool(
+        uid and db.one('SELECT 1 FROM follows WHERE follower=? AND following=?', (user_id, uid))
+    )
 
     user['recent'] = db.rows(
         """SELECT f.*, e.rating user_rating, e.watched_date
@@ -130,6 +135,45 @@ ALIASES = {
     'ff': 'Final Fantasy',
     'ac': "Assassin's Creed",
 }
+
+
+@bp.route('/api/people')
+def people():
+    """Quem seguir: gente com atividade pública, quem você já segue por último.
+
+    Não é "todos os usuários": perfil vazio não dá motivo para clicar. Entra
+    quem tem jogo público ou bio preenchida. Quem você já segue continua na
+    lista, no fim, para dar como desfazer sem sair da tela.
+    """
+    uid = current_user_id()
+    limit = min(max(request.args.get('limit', 12, type=int), 1), 30)
+
+    rows = db.rows(
+        """SELECT u.id, u.username, u.bio, u.plan, u.pro_until,
+                  u.avatar IS NOT NULL has_avatar,
+                  EXISTS (SELECT 1 FROM follows f2
+                          WHERE f2.follower=? AND f2.following=u.id) is_following,
+                  (SELECT count(*) FROM follows f WHERE f.following=u.id) followers,
+                  (SELECT count(*) FROM entries e
+                   WHERE e.user_id=u.id AND e.watched=1 AND e.public=1) games,
+                  (SELECT max(e.updated) FROM entries e
+                   WHERE e.user_id=u.id AND e.public=1) last_active
+           FROM users u
+           WHERE u.id <> ?
+             AND (EXISTS (SELECT 1 FROM entries e WHERE e.user_id=u.id AND e.public=1)
+                  OR trim(COALESCE(u.bio, '')) <> '')
+           ORDER BY is_following, last_active IS NULL, last_active DESC,
+                    followers DESC, u.username
+           LIMIT ?""",
+        (uid or 0, uid or 0, limit),
+    )
+
+    for row in rows:
+        row['is_following'] = bool(row['is_following'])
+        row['is_pro'] = pro_active(row)
+        row.pop('plan', None)
+        row.pop('pro_until', None)
+    return jsonify(rows)
 
 
 @bp.route('/api/search')
