@@ -85,3 +85,20 @@ def page(items, total=None):
     if total is not None:
         response.headers['X-Total-Count'] = str(total)
     return response
+
+
+# Idiomas que a interface sabe renderizar. Ver static/js/i18n.js.
+LANGUAGES = ('pt-BR', 'en')
+DEFAULT_LANGUAGE = 'pt-BR'
+
+
+def normalize_language(value):
+    """Aceita 'pt', 'pt-br', 'en-US' e devolve um código suportado ou None."""
+    raw = str(value or '').strip().lower()
+    if not raw:
+        return None
+    if raw.startswith('pt'):
+        return 'pt-BR'
+    if raw.startswith('en'):
+        return 'en'
+    return None

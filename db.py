@@ -304,6 +304,12 @@ def _game_platforms(conn):
         )
 
 
+def _user_language(conn):
+    """Idioma da interface acompanha a conta, não só o navegador."""
+    if not _has_column(conn, 'users', 'lang'):
+        conn.execute("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'pt-BR'")
+
+
 MIGRATIONS = [
     ('0001_baseline', _baseline),
     ('0002_diary_history', _diary_history),
@@ -312,6 +318,7 @@ MIGRATIONS = [
     ('0005_search_index', _search_index),
     ('0006_game_platforms', _game_platforms),
     ('0007_profile_banner', _profile_banner),
+    ('0008_user_language', _user_language),
 ]
 
 

@@ -1,11 +1,12 @@
 /* Savepoint — cache do casco estático.
    A API nunca é cacheada: dados de conta e catálogo sempre vêm da rede. */
 
-const VERSION = 'savepoint-v4';
+const VERSION = 'savepoint-v5';
 const SHELL = [
   '/',
   '/static/app.css',
   '/static/js/app.js',
+  '/static/js/i18n.js',
   '/static/js/core.js',
   '/static/js/shell.js',
   '/static/js/screens.js',

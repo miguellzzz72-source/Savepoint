@@ -13,7 +13,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
-from common import create_login, data, err, throttle
+from common import create_login, data, err, normalize_language, throttle, DEFAULT_LANGUAGE
 
 bp = Blueprint('auth', __name__)
 
@@ -24,7 +24,9 @@ EMAIL = re.compile(r'[^@\s]+@[^@\s]+\.[^@\s]+')
 @bp.route('/api/session')
 def current():
     user = db.one(
-        'SELECT id, username, email, bio, location, avatar IS NOT NULL has_avatar, banner IS NOT NULL has_banner FROM users WHERE id=?',
+        'SELECT id, username, email, bio, location, lang, '
+        'avatar IS NOT NULL has_avatar, banner IS NOT NULL has_banner '
+        'FROM users WHERE id=?',
         (session.get('uid', 0),),
     )
     return jsonify(user=user)
@@ -45,8 +47,13 @@ def authentication(action):
             return err('Use um nome de 3 a 24 caracteres, e-mail válido e senha de pelo menos 8 caracteres.')
         try:
             cursor = db.execute(
-                'INSERT INTO users(username, email, password) VALUES (?,?,?)',
-                (name, email, generate_password_hash(password)),
+                'INSERT INTO users(username, email, password, lang) VALUES (?,?,?,?)',
+                (
+                    name,
+                    email,
+                    generate_password_hash(password),
+                    normalize_language(payload.get('lang')) or DEFAULT_LANGUAGE,
+                ),
             )
             create_login(cursor.lastrowid)
         except sqlite3.IntegrityError:

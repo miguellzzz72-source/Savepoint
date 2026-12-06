@@ -906,6 +906,66 @@ body[data-view="immersive"] .topbar { display: none; }
 .auth__switch a { color: var(--pink); font-weight: 600; }
 .auth__aux { font-size: 10.5px; color: var(--muted); text-align: right; margin-top: -4px; margin-bottom: 8px; }
 
+/* Seletor de idioma: usado nas telas de entrada e nos ajustes. */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 20px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .08);
+}
+.lang-switch__btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease;
+}
+.lang-switch__btn:hover { color: var(--ink-2); }
+.lang-switch__btn.is-active { background: var(--pink); color: #1a1013; }
+.lang-switch__btn:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+
+/* Versão larga, usada na tela de ajustes. */
+.lang-options { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.lang-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .08);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .18s ease, background .18s ease;
+}
+.lang-option:hover { background: rgba(255, 255, 255, .07); }
+.lang-option.is-active { border-color: rgba(243, 169, 174, .5); color: var(--ink); }
+.lang-option__code {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: var(--muted);
+  min-width: 20px;
+}
+.lang-option.is-active .lang-option__code { color: var(--pink); }
+.lang-option__check { margin-left: auto; color: var(--pink); display: flex; }
+.lang-option__check svg { width: 16px; height: 16px; }
+
 .onboard {
   position: relative;
   min-height: 100vh;

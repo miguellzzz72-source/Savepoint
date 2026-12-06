@@ -3,7 +3,7 @@
 from flask import Blueprint, jsonify, request, session
 
 import db
-from common import auth, current_user_id, data, err
+from common import auth, current_user_id, data, err, normalize_language
 from blueprints.social import REVIEW_SELECT
 
 bp = Blueprint('profiles', __name__)
@@ -77,13 +77,42 @@ def profile(user_id):
 @bp.route('/api/profile', methods=['POST'])
 @auth
 def update_profile():
+    """Atualiza só os campos enviados.
+
+    A troca de idioma manda apenas `lang`, então um PATCH parcial evita que
+    a biografia e a cidade sejam apagadas por omissão.
+    """
     payload = data()
-    bio = str(payload.get('bio', '')).strip()
-    location = str(payload.get('location', '')).strip()
-    if len(bio) > 500 or len(location) > 100:
-        return err('Texto muito longo.')
-    db.execute('UPDATE users SET bio=?, location=? WHERE id=?', (bio, location, session['uid']))
-    return jsonify(ok=True)
+    fields = []
+    values = []
+
+    if 'bio' in payload:
+        bio = str(payload.get('bio') or '').strip()
+        if len(bio) > 500:
+            return err('Texto muito longo.')
+        fields.append('bio=?')
+        values.append(bio)
+
+    if 'location' in payload:
+        location = str(payload.get('location') or '').strip()
+        if len(location) > 100:
+            return err('Texto muito longo.')
+        fields.append('location=?')
+        values.append(location)
+
+    if 'lang' in payload:
+        lang = normalize_language(payload.get('lang'))
+        if not lang:
+            return err('Idioma não suportado.')
+        fields.append('lang=?')
+        values.append(lang)
+
+    if not fields:
+        return jsonify(ok=True)
+
+    values.append(session['uid'])
+    db.execute(f'UPDATE users SET {", ".join(fields)} WHERE id=?', tuple(values))
+    return jsonify(ok=True, lang=normalize_language(payload.get('lang')) if 'lang' in payload else None)
 
 
 @bp.route('/api/search')

@@ -1,5 +1,7 @@
 /* Núcleo: estado, acesso à API, ícones e primitivos de interface. */
 
+import { t, count, getLang } from './i18n.js';
+
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
@@ -50,15 +52,15 @@ async function request(path, method, body) {
       credentials: 'same-origin',
     });
   } catch {
-    throw new Error('Sem conexão com o servidor. Verifique sua internet.');
+    throw new Error(t('error.offline'));
   }
   let payload = null;
   try {
     payload = await response.json();
   } catch {
-    throw new Error('Resposta inesperada do servidor.');
+    throw new Error(t('error.badResponse'));
   }
-  if (!response.ok) throw new Error(payload?.error || 'Não foi possível concluir a ação.');
+  if (!response.ok) throw new Error(payload?.error || t('error.generic'));
   return payload;
 }
 
@@ -118,7 +120,7 @@ export function icon(name, cls = '') {
 
 export function stars(value, cls = '') {
   const n = Math.round(Number(value) || 0);
-  return `<span class="stars ${cls}" role="img" aria-label="${n} de 5 estrelas">${[1, 2, 3, 4, 5]
+  return `<span class="stars ${cls}" role="img" aria-label="${n}/5">${[1, 2, 3, 4, 5]
     .map((i) => icon('star', i <= n ? '' : 'is-empty'))
     .join('')}</span>`;
 }
@@ -142,14 +144,16 @@ export function when(value) {
   const date = new Date(String(value).replace(' ', 'T'));
   if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
   const diff = (Date.now() - date.getTime()) / 1000;
-  if (diff < 60) return 'agora';
+  if (diff < 60) return t('common.now');
   if (diff < 3600) return `${Math.floor(diff / 60)} min`;
   if (diff < 86400) return `${Math.floor(diff / 3600)} h`;
   if (diff < 604800) return `${Math.floor(diff / 86400)} d`;
-  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+  return date.toLocaleDateString(getLang(), { day: '2-digit', month: 'short' });
 }
 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+export { count };
 
 let toastTimer;
 export function toast(message) {
@@ -205,7 +209,7 @@ export function hydrateImages(root = document) {
 export function poster(film, { stars: showStars = false, title = false } = {}) {
   const id = film.id ?? film.film_id;
   return `<a class="poster" href="/jogo/${id}">
-    <div class="poster__img"><img data-fade loading="lazy" src="${media(film.poster)}" ${film.backdrop ? `data-fallback="${media(film.backdrop)}"` : ''} alt="Capa de ${esc(film.title)}"></div>
+    <div class="poster__img"><img data-fade loading="lazy" src="${media(film.poster)}" ${film.backdrop ? `data-fallback="${media(film.backdrop)}"` : ''} alt="${esc(t('game.coverAlt', { title: film.title }))}"></div>
     ${title ? `<div class="poster__title">${esc(film.title)}</div>` : ''}
     ${showStars && (film.user_rating || film.rating) ? `<div class="poster__meta">${stars(film.user_rating || film.rating)}</div>` : ''}
   </a>`;

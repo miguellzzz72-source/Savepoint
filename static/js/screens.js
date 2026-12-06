@@ -4,9 +4,10 @@ import {
   $, $$, esc, icon, media, state, avatar, get, send, toast, sheet, closeSheet,
   poster, reviewCard, stars, when, plural, hydrateImages, filmById,
 } from './core.js';
+import { t, count, getLang, setLang, monthYear, LANGS, normalizeLang } from './i18n.js';
 
-const sectionHead = (title, link, label = 'Ver tudo') =>
-  `<div class="section__head"><h2 class="section__title">${title}</h2>${link ? `<a class="section__link" href="${link}">${label}</a>` : ''}</div>`;
+const sectionHead = (title, link, label = null) =>
+  `<div class="section__head"><h2 class="section__title">${title}</h2>${link ? `<a class="section__link" href="${link}">${label || t('common.seeAll')}</a>` : ''}</div>`;
 
 const rail = (items) => `<div class="rail">${items.join('')}</div>`;
 
@@ -16,7 +17,7 @@ const emptyState = (title, text, action = '') =>
 const listCard = (list) => `<a class="listcard" href="/lista/${list.id}">
   <div class="listcard__covers">${(list.covers || []).slice(0, 3).map((c) => `<img data-fade loading="lazy" src="${media(c.poster)}" alt="">`).join('') || '<span></span><span></span><span></span>'}</div>
   <div class="listcard__title">${esc(list.title)}</div>
-  <div class="listcard__meta">${plural(list.count, 'jogo', 'jogos')} · ${esc(list.username === 'savepoint.editorial' ? 'Seleção editorial' : list.username)}</div>
+  <div class="listcard__meta">${count(list.count, 'common.games')} · ${esc(list.username === 'savepoint.editorial' ? t('lists.editorial') : list.username)}</div>
 </a>`;
 
 /* -------------------------------------------------------------------------- */
@@ -53,45 +54,45 @@ export async function home() {
   }
 
   const topLists = [...lists].sort((a, b) => b.likes - a.likes || b.count - a.count).slice(0, 6);
-  const name = state.user ? esc(state.user.username) : 'jogador(a)';
+  const name = state.user ? esc(state.user.username) : t('home.player');
 
   return `
   <div class="home-top">
-    <button class="icon-btn" data-act="open-drawer" aria-label="Abrir menu">${icon('menu')}</button>
+    <button class="icon-btn" data-act="open-drawer" aria-label="${t('nav.openMenu')}">${icon('menu')}</button>
     <a class="brand" href="/"><img class="brand__mark" src="/static/brand/mark-white.png" alt="" width="26" height="27"><span class="brand__word">savepoint<span class="brand__dot">.</span></span></a>
     ${state.user
-      ? `<a href="/perfil/${state.user.id}" aria-label="Meu perfil">${avatar({ ...state.user, id: state.user.id })}</a>`
-      : `<a class="btn btn--pink btn--sm" href="/login">Entrar</a>`}
+      ? `<a href="/perfil/${state.user.id}" aria-label="${t('nav.myProfile')}">${avatar({ ...state.user, id: state.user.id })}</a>`
+      : `<a class="btn btn--pink btn--sm" href="/login">${t('nav.signIn')}</a>`}
   </div>
 
   <div class="greeting" style="margin-top:10px">
-    <h1>Olá, ${name}!</h1>
-    <p>Avalie ou registre os jogos que você jogou.</p>
+    <h1>${t('home.greeting', { name })}</h1>
+    <p>${t('home.subtitle')}</p>
   </div>
 
   <section class="section">
-    ${sectionHead('Populares do mês', '/explorar')}
+    ${sectionHead(t('home.popular'), '/explorar')}
     ${rail(popular.slice(0, 12).map((f) => poster(f)))}
   </section>
 
   ${(shelves || []).map((shelf) => `
   <section class="section" data-shelf="${esc(shelf.slug)}">
-    ${sectionHead(esc(shelf.title), shelf.link ? encodeURI(shelf.link) : null)}
+    ${sectionHead(esc(t(`shelf.${shelf.slug}`) === `shelf.${shelf.slug}` ? shelf.title : t(`shelf.${shelf.slug}`)), shelf.link ? encodeURI(shelf.link) : null)}
     ${rail(shelf.items.map((f) => poster(f)))}
   </section>`).join('')}
 
   <section class="section">
-    ${sectionHead('Listas populares', '/listas')}
+    ${sectionHead(t('home.popularLists'), '/listas')}
     ${topLists.length
       ? rail(topLists.map(listCard))
-      : emptyState('Nenhuma lista ainda', 'Reúna jogos em uma coleção e mostre seu gosto.', '<button class="btn btn--pink btn--sm" data-act="new-list">Criar lista</button>')}
+      : emptyState(t('home.noListsTitle'), t('home.noListsText'), `<button class="btn btn--pink btn--sm" data-act="new-list">${t('home.createList')}</button>`)}
   </section>
 
   <section class="section">
-    ${sectionHead('Reviews da comunidade', '/comunidade')}
+    ${sectionHead(t('home.communityReviews'), '/comunidade')}
     ${feed.length
       ? feed.slice(0, 4).map(reviewCard).join('')
-      : emptyState('Ninguém escreveu ainda', 'Seja a primeira pessoa a registrar o que sentiu jogando.', `<a class="btn btn--pink btn--sm" href="/explorar">Escolher um jogo</a>`)}
+      : emptyState(t('home.noReviewsTitle'), t('home.noReviewsText'), `<a class="btn btn--pink btn--sm" href="/explorar">${t('home.chooseGame')}</a>`)}
   </section>`;
 }
 
@@ -117,38 +118,38 @@ export async function explore(params) {
 
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
-    <h1 class="greeting" style="font-size:22px">Explorar</h1>
+    <h1 class="greeting" style="font-size:22px">${t('explore.title')}</h1>
   </div>
   <form id="explore-form" role="search" style="margin-bottom:14px">
     <div class="input-group">
       ${icon('search')}
-      <input class="input" name="q" value="${esc(query)}" placeholder="Buscar jogo ou estúdio" autocomplete="off" aria-label="Buscar jogos">
+      <input class="input" name="q" value="${esc(query)}" placeholder="${t('explore.searchPlaceholder')}" autocomplete="off" aria-label="${t('explore.searchAria')}">
     </div>
   </form>
   <div class="rail" style="gap:7px;margin-bottom:18px">
-    <a class="chip ${genre ? '' : 'chip--pink'}" href="/explorar${query ? `?q=${encodeURIComponent(query)}` : ''}">Todos</a>
+    <a class="chip ${genre ? '' : 'chip--pink'}" href="/explorar${query ? `?q=${encodeURIComponent(query)}` : ''}">${t('explore.all')}</a>
     ${genreList.map((g) => `<a class="chip ${genre === g.genre ? 'chip--pink' : ''}" href="/explorar?g=${encodeURIComponent(g.genre)}${query ? `&q=${encodeURIComponent(query)}` : ''}">${esc(g.genre)} <span class="muted">${g.count}</span></a>`).join('')}
   </div>
   ${featured && !query && !genre ? `<a class="spotlight" href="/jogo/${featured.id}">
       <img data-fade src="${media(featured.backdrop || featured.poster)}" alt="">
       <div class="spotlight__shade"></div>
       <div class="spotlight__body">
-        <div><div class="eyebrow">Em destaque</div><div class="spotlight__title">${esc(featured.title)}</div>
+        <div><div class="eyebrow">${t('explore.featured')}</div><div class="spotlight__title">${esc(featured.title)}</div>
         <div class="spotlight__meta">${esc(featured.genre || '')}${featured.year ? ` · ${featured.year}` : ''}</div></div>
       </div>
     </a>` : ''}
   <section class="section">
-    ${sectionHead(query || genre ? 'Resultados' : 'Catálogo completo', '')}
+    ${sectionHead(query || genre ? t('explore.results') : t('explore.catalog'), '')}
     ${films.length
       ? `<div class="grid-4" id="film-results">${films.map((f) => poster(f, { title: true })).join('')}</div>
-         <div id="film-more" style="margin-top:16px">${films.length >= FILM_PAGE ? '<button class="btn btn--ghost btn--block" data-act="more-films">Carregar mais jogos</button>' : ''}</div>`
-      : emptyState('Nada encontrado', 'Tente outro título, estúdio ou gênero.')}
+         <div id="film-more" style="margin-top:16px">${films.length >= FILM_PAGE ? `<button class="btn btn--ghost btn--block" data-act="more-films">${t('common.loadMoreGames')}</button>` : ''}</div>`
+      : emptyState(t('explore.nothingTitle'), t('explore.nothingText'))}
   </section>`;
 }
 
 export async function moreFilms(button) {
   button.disabled = true;
-  button.textContent = 'Carregando…';
+  button.textContent = t('common.loading');
   try {
     const path = `/films?q=${encodeURIComponent(filmTerm)}&genre=${encodeURIComponent(filmGenreFilter)}`
       + `&limit=${FILM_PAGE}&offset=${filmOffset}`;
@@ -158,12 +159,12 @@ export async function moreFilms(button) {
     if (next.length < FILM_PAGE) button.remove();
     else {
       button.disabled = false;
-      button.textContent = 'Carregar mais jogos';
+      button.textContent = t('common.loadMoreGames');
     }
   } catch (error) {
     toast(error.message);
     button.disabled = false;
-    button.textContent = 'Carregar mais jogos';
+    button.textContent = t('common.loadMoreGames');
   }
 }
 
@@ -194,11 +195,11 @@ export async function game(id) {
   return `
   <div class="game-hero" style="background-image:url('${media(film.backdrop || film.poster)}')">
     <div class="game-hero__shade"></div>
-    <button class="game-hero__back" data-act="back" aria-label="Voltar">${icon('back')}</button>
+    <button class="game-hero__back" data-act="back" aria-label="${t('common.back')}">${icon('back')}</button>
   </div>
 
   <div class="game-head">
-    <div class="game-head__poster"><img data-fade src="${media(film.poster)}" alt="Capa de ${esc(film.title)}"></div>
+    <div class="game-head__poster"><img data-fade src="${media(film.poster)}" alt="${esc(t('game.coverAlt', { title: film.title }))}"></div>
     <div class="game-head__info">
       <h1 class="game-head__title">${esc(film.title)} <span>${film.year || ''}</span></h1>
       ${studio ? `<div class="game-head__studio">${esc(studio)}</div>` : ''}
@@ -209,22 +210,22 @@ export async function game(id) {
     </div>
   </div>
 
-  <p class="game-synopsis is-clamped" id="synopsis">${esc(film.synopsis || 'Sem descrição cadastrada.')}</p>
-  <button class="link-more" data-act="expand-synopsis">Ler mais</button>
+  <p class="game-synopsis is-clamped" id="synopsis">${esc(film.synopsis || t('game.noSynopsis'))}</p>
+  <button class="link-more" data-act="expand-synopsis">${t('game.readMore')}</button>
 
   <div class="game-actions">
     <div class="game-actions__row">
       <button class="btn ${entry.watchlist ? 'btn--ghost' : 'btn--pink'}" data-act="watchlist" data-id="${film.id}">
-        ${entry.watchlist ? `${icon('check')} Na lista` : `${icon('bookmark')} Quero jogar`}
+        ${entry.watchlist ? `${icon('check')} ${t('game.inList')}` : `${icon('bookmark')} ${t('game.wantToPlay')}`}
       </button>
       <button class="btn btn--ghost" data-act="watched" data-id="${film.id}" ${entry.watched ? 'style="color:var(--pink);border-color:rgba(243,169,174,.45)"' : ''}>
-        ${entry.watched ? `${icon('check')} Jogado` : `${icon('gamepad')} Já joguei`}
+        ${entry.watched ? `${icon('check')} ${t('game.played')}` : `${icon('gamepad')} ${t('game.markPlayed')}`}
       </button>
     </div>
     <div class="game-actions__row">
-      <button class="btn btn--ghost" data-act="add-to-list" data-id="${film.id}">${icon('plus')} Lista</button>
-      <a class="btn btn--ghost" href="/review/${film.id}">${icon('edit')} Escrever review</a>
-      <button class="btn btn--ghost" data-act="share" aria-label="Compartilhar">${icon('share')}</button>
+      <button class="btn btn--ghost" data-act="add-to-list" data-id="${film.id}">${icon('plus')} ${t('game.list')}</button>
+      <a class="btn btn--ghost" href="/review/${film.id}">${icon('edit')} ${t('game.writeReview')}</a>
+      <button class="btn btn--ghost" data-act="share" aria-label="${t('profile.share')}">${icon('share')}</button>
     </div>
   </div>
 
@@ -232,38 +233,38 @@ export async function game(id) {
     ${total
       ? `<div class="ratings__head">
           <div>
-            <div class="eyebrow">Notas da comunidade</div>
+            <div class="eyebrow">${t('game.communityRating')}</div>
             <div class="ratings__score">${esc(avg)}<span style="font-size:13px;color:var(--muted)">/5</span></div>
-            <div class="ratings__count">${plural(total, 'avaliação', 'avaliações')}</div>
+            <div class="ratings__count">${count(total, 'common.ratings')}</div>
             ${stars(avg, 'stars--lg')}
           </div>
           <div class="ratings__bars">
             ${[5, 4, 3, 2, 1].map((n) => {
-              const count = (distribution.find((d) => d.rating === n) || {}).count || 0;
-              return `<div class="ratings__bar"><span class="ratings__track"><b style="height:${Math.max(4, (count / maxCount) * 100)}%"></b></span><i>${n}</i></div>`;
+              const c = (distribution.find((d) => d.rating === n) || {}).count || 0;
+              return `<div class="ratings__bar"><span class="ratings__track"><b style="height:${Math.max(4, (c / maxCount) * 100)}%"></b></span><i>${n}</i></div>`;
             }).join('')}
           </div>
         </div>`
       : `<div class="ratings__empty">
-          <div><div class="eyebrow">Notas da comunidade</div><p style="font-size:12.5px;color:var(--ink-2);margin-top:6px">Nenhuma nota ainda. Seja o primeiro a avaliar.</p></div>
-          <a class="btn btn--pink btn--sm" href="/review/${film.id}">Avaliar</a>
+          <div><div class="eyebrow">${t('game.communityRating')}</div><p style="font-size:12.5px;color:var(--ink-2);margin-top:6px">${t('game.noRating')}</p></div>
+          <a class="btn btn--pink btn--sm" href="/review/${film.id}">${t('game.rate')}</a>
         </div>`}
   </section>
 
   <section class="section">
-    ${sectionHead('Quem já jogou', '')}
+    ${sectionHead(t('game.whoPlayed'), '')}
     ${film.watched_by?.length
       ? `<div class="cast">${film.watched_by.map((u) => `<a class="cast__person" href="/perfil/${u.id}">${avatar({ id: u.id, username: u.username, has_avatar: u.has_avatar }, 'avatar--lg')}<div class="cast__name">${esc(u.username)}</div></a>`).join('')}</div>`
-      : `<p class="muted" style="font-size:11.5px">Ninguém registrou este jogo ainda. Seja o primeiro.</p>`}
+      : `<p class="muted" style="font-size:11.5px">${t('game.noOnePlayed')}</p>`}
   </section>
 
   <section class="section">
-    ${sectionHead('Reviews', reviews.length ? `/comunidade` : '', 'Ver todas')}
-    ${reviews.length ? reviews.slice(0, 3).map(reviewCard).join('') : emptyState('Sem reviews', 'Conte o que esse jogo significou para você.', `<a class="btn btn--pink btn--sm" href="/review/${film.id}">Escrever review</a>`)}
+    ${sectionHead(t('game.reviews'), reviews.length ? `/comunidade` : '', t('common.seeAllF'))}
+    ${reviews.length ? reviews.slice(0, 3).map(reviewCard).join('') : emptyState(t('game.noReviewsTitle'), t('game.noReviewsText'), `<a class="btn btn--pink btn--sm" href="/review/${film.id}">${t('game.writeReview')}</a>`)}
   </section>
 
-  ${film.related?.length ? `<section class="section">${sectionHead('Parecidos com este', '/explorar')}${rail(film.related.map((f) => poster(f)))}</section>` : ''}
-  ${film.lists?.length ? `<section class="section">${sectionHead('Aparece nestas listas', '/listas')}<div class="rail">${film.lists.map((l) => `<a class="chip" href="/lista/${l.id}">${icon('list')} ${esc(l.title)}</a>`).join('')}</div></section>` : ''}`;
+  ${film.related?.length ? `<section class="section">${sectionHead(t('game.related'), '/explorar')}${rail(film.related.map((f) => poster(f)))}</section>` : ''}
+  ${film.lists?.length ? `<section class="section">${sectionHead(t('game.appearsIn'), '/listas')}<div class="rail">${film.lists.map((l) => `<a class="chip" href="/lista/${l.id}">${icon('list')} ${esc(l.title)}</a>`).join('')}</div></section>` : ''}`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -284,51 +285,51 @@ export async function profile(id) {
 
   return `
   <div class="profile-banner" style="background-image:url('${banner}')">
-    <button class="profile-banner__back" data-act="back" aria-label="Voltar">${icon('back')}</button>
+    <button class="profile-banner__back" data-act="back" aria-label="${t('common.back')}">${icon('back')}</button>
     ${isMe
       ? `<div class="profile-banner__tools">
-           <button class="icon-btn" data-act="edit-profile" aria-label="Editar perfil">${icon('edit')}</button>
-           <button class="icon-btn" data-act="share" aria-label="Compartilhar">${icon('share')}</button>
+           <button class="icon-btn" data-act="edit-profile" aria-label="${t('profile.edit')}">${icon('edit')}</button>
+           <button class="icon-btn" data-act="share" aria-label="${t('profile.share')}">${icon('share')}</button>
          </div>`
-      : `<button class="profile-banner__back profile-banner__share" data-act="share" aria-label="Compartilhar">${icon('share')}</button>`}
+      : `<button class="profile-banner__back profile-banner__share" data-act="share" aria-label="${t('profile.share')}">${icon('share')}</button>`}
   </div>
 
   <div class="profile-id">
     <div class="avatar-frame">${avatar({ id: u.id, username: u.username, has_avatar: u.has_avatar }, 'avatar--xl')}</div>
-    <h1>${name} <span class="profile-badge" title="Membro Savepoint">✦</span></h1>
+    <h1>${name} <span class="profile-badge" title="${t('profile.member')}">✦</span></h1>
     <div class="profile-links">
-      <button data-act="connections" data-id="${u.id}" data-type="followers">${u.followers} <span>Followers</span></button>
-      <button data-act="connections" data-id="${u.id}" data-type="following">${u.following} <span>Followings</span></button>
+      <button data-act="connections" data-id="${u.id}" data-type="followers">${u.followers} <span>${t('connections.followers')}</span></button>
+      <button data-act="connections" data-id="${u.id}" data-type="following">${u.following} <span>${t('connections.following')}</span></button>
     </div>
     ${u.bio ? `<p class="profile-bio">${esc(u.bio)}${u.location ? ` · ${esc(u.location)}` : ''}</p>` : ''}
   </div>
 
   <div class="profile-stats">
-    <div class="stat"><div class="stat__num">${stats.watched || 0}</div><div class="stat__label">Total Films</div></div>
-    <div class="stat"><div class="stat__num">${stats.this_year || 0}</div><div class="stat__label">Film This Year</div></div>
-    <div class="stat"><div class="stat__num">${stats.lists || 0}</div><div class="stat__label">Lists</div></div>
-    <div class="stat"><div class="stat__num">${stats.reviews || 0}</div><div class="stat__label">Review</div></div>
+    <div class="stat"><div class="stat__num">${stats.watched || 0}</div><div class="stat__label">${t('profile.totalGames')}</div></div>
+    <div class="stat"><div class="stat__num">${stats.this_year || 0}</div><div class="stat__label">${t('profile.thisYear')}</div></div>
+    <div class="stat"><div class="stat__num">${stats.lists || 0}</div><div class="stat__label">${t('profile.lists')}</div></div>
+    <div class="stat"><div class="stat__num">${stats.reviews || 0}</div><div class="stat__label">${t('profile.reviews')}</div></div>
   </div>
 
   <section class="section profile-panel">
-    <div class="section__head section__head--center"><h2 class="section__title">${name}'s Favorite Films</h2></div>
+    <div class="section__head section__head--center"><h2 class="section__title">${t('profile.favorites')}</h2></div>
     ${favorites.length
       ? `<div class="grid-4">${favorites.map((f) => poster(f)).join('')}</div>`
-      : `<div class="favorite-slots">${[1, 2, 3, 4].map(() => '<span class="favorite-slot"></span>').join('')}<p>Escolha até quatro favoritos na página de cada jogo.</p></div>`}
+      : `<div class="favorite-slots">${[1, 2, 3, 4].map(() => '<span class="favorite-slot"></span>').join('')}<p>${t('profile.favoritesEmpty')}</p></div>`}
   </section>
 
   <section class="section">
-    <div class="section__head"><h2 class="section__title">${name}'s Recent Watched</h2>${isMe ? '<a class="section__link" href="/diario">See All</a>' : ''}</div>
+    <div class="section__head"><h2 class="section__title">${t('profile.recentlyPlayed')}</h2>${isMe ? `<a class="section__link" href="/diario">${t('common.seeAll')}</a>` : ''}</div>
     ${recent.length
       ? rail(recent.map((f) => poster(f, { stars: true })))
-      : `<p class="muted" style="font-size:11px">Nenhum jogo registrado ainda.</p>`}
+      : `<p class="muted" style="font-size:11px">${t('profile.noGames')}</p>`}
   </section>
 
   <section class="section">
-    <div class="section__head"><h2 class="section__title">${name}'s Recent Reviewed</h2>${isMe ? '<a class="section__link" href="/comunidade">See All</a>' : ''}</div>
+    <div class="section__head"><h2 class="section__title">${t('profile.recentReviews')}</h2>${isMe ? `<a class="section__link" href="/comunidade">${t('common.seeAll')}</a>` : ''}</div>
     ${reviews.length
       ? reviews.map(reviewCard).join('')
-      : `<p class="muted" style="font-size:11px">Nenhuma review publicada ainda.</p>`}
+      : `<p class="muted" style="font-size:11px">${t('profile.noReviews')}</p>`}
   </section>`;
 }
 
@@ -343,8 +344,8 @@ export async function review(id) {
   return `
   <div class="composer">
     <div class="composer__head">
-      <button class="icon-btn" data-act="back" aria-label="Voltar">${icon('back')}</button>
-      <h1 class="composer__title">Escrever review</h1>
+      <button class="icon-btn" data-act="back" aria-label="${t('common.back')}">${icon('back')}</button>
+      <h1 class="composer__title">${t('review.title')}</h1>
     </div>
 
     <div class="composer__game">
@@ -356,30 +357,30 @@ export async function review(id) {
     </div>
 
     <form id="review-form">
-      <label class="composer__label" for="watched-date">Quando você jogou?</label>
+      <label class="composer__label" for="watched-date">${t('review.when')}</label>
       <div class="input-group" style="max-width:200px">
         ${icon('calendar')}
         <input class="input" id="watched-date" name="watched_date" type="date" value="${entry.watched_date || today}" max="${today}" required>
       </div>
 
-      <div class="composer__label">Sua nota</div>
-      <div class="composer__stars" id="rating-stars" role="radiogroup" aria-label="Nota de 1 a 5">
-        ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="composer__star ${entry.rating >= n ? 'is-on' : ''}" data-star="${n}" role="radio" aria-checked="${entry.rating === n}" aria-label="${n} estrela${n > 1 ? 's' : ''}">${icon('star')}</button>`).join('')}
+      <div class="composer__label">${t('review.yourRating')}</div>
+      <div class="composer__stars" id="rating-stars" role="radiogroup" aria-label="${t('review.ratingAria')}">
+        ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="composer__star ${entry.rating >= n ? 'is-on' : ''}" data-star="${n}" role="radio" aria-checked="${entry.rating === n}" aria-label="${t(n > 1 ? 'review.stars' : 'review.star', { n })}">${icon('star')}</button>`).join('')}
       </div>
       <input type="hidden" name="rating" id="rating-value" value="${entry.rating || ''}">
 
-      <label class="composer__label" for="review-text">Sua review</label>
-      <textarea class="textarea" id="review-text" name="review" maxlength="5000" placeholder="O que você sentiu jogando? O que funcionou, o que não funcionou...">${esc(entry.review || '')}</textarea>
+      <label class="composer__label" for="review-text">${t('review.yourReview')}</label>
+      <textarea class="textarea" id="review-text" name="review" maxlength="5000" placeholder="${t('review.placeholder')}">${esc(entry.review || '')}</textarea>
 
       <label class="chip" style="margin-top:12px;gap:8px;cursor:pointer">
-        <input type="checkbox" name="public" checked style="accent-color:var(--pink)"> Publicar no meu perfil
+        <input type="checkbox" name="public" checked style="accent-color:var(--pink)"> ${t('review.publishOnProfile')}
       </label>
       <label class="chip" style="margin-top:8px;gap:8px;cursor:pointer">
-        <input type="checkbox" name="rewatch" ${entry.rewatch ? 'checked' : ''} style="accent-color:var(--pink)"> Rejoguei
+        <input type="checkbox" name="rewatch" ${entry.rewatch ? 'checked' : ''} style="accent-color:var(--pink)"> ${t('review.replayed')}
       </label>
 
       <p class="form-error" id="review-error" hidden></p>
-      <button class="btn btn--pink btn--block" type="submit" style="margin-top:22px">Publicar</button>
+      <button class="btn btn--pink btn--block" type="submit" style="margin-top:22px">${t('review.publish')}</button>
     </form>
   </div>`;
 }
@@ -418,13 +419,13 @@ export function bindReview(filmId) {
         rewatch: Boolean(data.rewatch),
         public: Boolean(data.public),
       });
-      toast('Review publicada.');
+      toast(t('review.published'));
       location.assign(`/jogo/${filmId}`);
     } catch (err) {
       error.textContent = err.message;
       error.hidden = false;
       button.disabled = false;
-      button.textContent = 'Publicar';
+      button.textContent = t('review.publish');
     }
   });
 }
@@ -437,12 +438,12 @@ export async function lists() {
   const items = await get('/lists', 20000);
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
-    <h1 style="font-size:22px;font-weight:700">Listas</h1>
-    <button class="btn btn--pink btn--sm" data-act="new-list" style="margin-left:auto">${icon('plus')} Criar</button>
+    <h1 style="font-size:22px;font-weight:700">${t('lists.title')}</h1>
+    <button class="btn btn--pink btn--sm" data-act="new-list" style="margin-left:auto">${icon('plus')} ${t('lists.create')}</button>
   </div>
   ${items.length
     ? `<div class="grid-2">${items.map(listCard).join('')}</div>`
-    : emptyState('Nenhuma lista ainda', 'Uma lista é a melhor forma de recomendar jogos.', '<button class="btn btn--pink btn--sm" data-act="new-list">Criar minha primeira lista</button>')}`;
+    : emptyState(t('lists.emptyTitle'), t('lists.emptyText'), `<button class="btn btn--pink btn--sm" data-act="new-list">${t('lists.createFirst')}</button>`)}`;
 }
 
 export async function listDetail(id) {
@@ -450,34 +451,34 @@ export async function listDetail(id) {
   const mine = state.user?.id === list.user_id;
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
-    <button class="icon-btn" data-act="back" aria-label="Voltar">${icon('back')}</button>
-    <h1 class="composer__title">Lista</h1>
+    <button class="icon-btn" data-act="back" aria-label="${t('common.back')}">${icon('back')}</button>
+    <h1 class="composer__title">${t('lists.detailTitle')}</h1>
   </div>
   <h1 style="font-size:22px;font-weight:700;line-height:1.2">${esc(list.title)}</h1>
   <p class="muted" style="font-size:12px;margin-top:6px">${esc(list.description || '')}</p>
-  <div class="muted" style="font-size:11px;margin-top:8px">por ${esc(list.username)} · ${plural(list.films.length, 'jogo', 'jogos')} · ♡ ${list.likes}</div>
+  <div class="muted" style="font-size:11px;margin-top:8px">${t('lists.by', { name: esc(list.username) })} · ${count(list.films.length, 'common.games')} · ♡ ${list.likes}</div>
 
   <div class="profile-actions" style="margin-top:14px">
-    <button class="btn ${list.liked ? 'btn--ghost' : 'btn--pink'} btn--sm" data-act="like-list" data-id="${list.id}">${list.liked ? '♥ Curtida' : '♡ Curtir'}</button>
-    ${mine ? `<button class="btn btn--ghost btn--sm" data-act="add-film-list" data-id="${list.id}">${icon('plus')} Jogo</button>
+    <button class="btn ${list.liked ? 'btn--ghost' : 'btn--pink'} btn--sm" data-act="like-list" data-id="${list.id}">${list.liked ? t('lists.liked') : t('lists.like')}</button>
+    ${mine ? `<button class="btn btn--ghost btn--sm" data-act="add-film-list" data-id="${list.id}">${icon('plus')} ${t('lists.addGame')}</button>
               <button class="btn btn--ghost btn--sm" data-act="delete-list" data-id="${list.id}">${icon('trash')}</button>` : ''}
   </div>
 
   <section class="section">
     ${list.films.length
-      ? `<div class="grid-4">${list.films.map((f) => `<div>${poster(f, { title: true })}${mine ? `<button class="link-more" data-act="remove-from-list" data-list="${list.id}" data-id="${f.id}" style="color:var(--muted);font-size:10px">Remover</button>` : ''}</div>`).join('')}</div>`
-      : emptyState('Lista vazia', 'Adicione jogos para montar a coleção.', mine ? `<button class="btn btn--pink btn--sm" data-act="add-film-list" data-id="${list.id}">Adicionar jogo</button>` : '')}
+      ? `<div class="grid-4">${list.films.map((f) => `<div>${poster(f, { title: true })}${mine ? `<button class="link-more" data-act="remove-from-list" data-list="${list.id}" data-id="${f.id}" style="color:var(--muted);font-size:10px">${t('common.remove')}</button>` : ''}</div>`).join('')}</div>`
+      : emptyState(t('lists.emptyListTitle'), t('lists.emptyListText'), mine ? `<button class="btn btn--pink btn--sm" data-act="add-film-list" data-id="${list.id}">${t('lists.addGameBtn')}</button>` : '')}
   </section>`;
 }
 
 export function newListSheet() {
   if (!state.user) { location.assign('/login'); return; }
-  sheet(`<div class="sheet__head"><h2 class="sheet__title">Nova lista</h2><button class="icon-btn" data-sheet-close aria-label="Fechar">${icon('close')}</button></div>
+  sheet(`<div class="sheet__head"><h2 class="sheet__title">${t('lists.newTitle')}</h2><button class="icon-btn" data-sheet-close aria-label="${t('common.close')}">${icon('close')}</button></div>
     <form id="new-list-form">
-      <label class="field"><span class="field__label">Nome</span><input class="input" name="title" maxlength="100" required placeholder="Ex.: Para maratonar no fim de semana"></label>
-      <label class="field"><span class="field__label">Descrição</span><textarea class="textarea" name="description" maxlength="1000" style="min-height:90px" placeholder="Qual é a ideia da lista?"></textarea></label>
-      <label class="chip" style="cursor:pointer"><input type="checkbox" name="public" checked style="accent-color:var(--pink)"> Lista pública</label>
-      <button class="btn btn--pink btn--block" type="submit" style="margin-top:16px">Criar lista</button>
+      <label class="field"><span class="field__label">${t('lists.name')}</span><input class="input" name="title" maxlength="100" required placeholder="${t('lists.namePlaceholder')}"></label>
+      <label class="field"><span class="field__label">${t('lists.description')}</span><textarea class="textarea" name="description" maxlength="1000" style="min-height:90px" placeholder="${t('lists.descriptionPlaceholder')}"></textarea></label>
+      <label class="chip" style="cursor:pointer"><input type="checkbox" name="public" checked style="accent-color:var(--pink)"> ${t('lists.public')}</label>
+      <button class="btn btn--pink btn--block" type="submit" style="margin-top:16px">${t('lists.createBtn')}</button>
     </form>`, {
     onMount: (panel, close) => {
       panel.querySelector('#new-list-form').addEventListener('submit', async (event) => {
@@ -499,17 +500,17 @@ export async function addToListsSheet(filmId) {
   const items = await get('/lists', 10000);
   const mine = items.filter((l) => l.user_id === state.user?.id);
   if (!mine.length) { newListSheet(); return; }
-  sheet(`<div class="sheet__head"><h2 class="sheet__title">Adicionar à lista</h2><button class="icon-btn" data-sheet-close aria-label="Fechar">${icon('close')}</button></div>
+  sheet(`<div class="sheet__head"><h2 class="sheet__title">${t('lists.addToTitle')}</h2><button class="icon-btn" data-sheet-close aria-label="${t('common.close')}">${icon('close')}</button></div>
     <div>${mine.map((l) => `<button class="listrow" style="width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.05);color:inherit;cursor:pointer" data-list="${l.id}">
       <div class="listrow__covers">${(l.covers || []).slice(0, 3).map((c) => `<img src="${media(c.poster)}" alt="">`).join('')}</div>
-      <div><div class="listrow__title">${esc(l.title)}</div><div class="listrow__meta">${plural(l.count, 'jogo', 'jogos')}</div></div>
+      <div><div class="listrow__title">${esc(l.title)}</div><div class="listrow__meta">${count(l.count, 'common.games')}</div></div>
     </button>`).join('')}</div>`, {
     onMount: (panel, close) => {
       panel.querySelectorAll('[data-list]').forEach((button) => {
         button.addEventListener('click', async () => {
           try {
             await send(`/lists/${button.dataset.list}`, 'POST', { film_id: filmId });
-            toast('Jogo adicionado à lista.');
+            toast(t('lists.added'));
             close();
           } catch (err) { toast(err.message); }
         });
@@ -519,8 +520,8 @@ export async function addToListsSheet(filmId) {
 }
 
 export async function addFilmToListSheet(listId) {
-  sheet(`<div class="sheet__head"><h2 class="sheet__title">Adicionar jogo</h2><button class="icon-btn" data-sheet-close aria-label="Fechar">${icon('close')}</button></div>
-    <div class="input-group">${icon('search')}<input class="input" id="film-query" placeholder="Buscar no catálogo" autocomplete="off"></div>
+  sheet(`<div class="sheet__head"><h2 class="sheet__title">${t('lists.addGameBtn')}</h2><button class="icon-btn" data-sheet-close aria-label="${t('common.close')}">${icon('close')}</button></div>
+    <div class="input-group">${icon('search')}<input class="input" id="film-query" placeholder="${t('lists.searchPlaceholder')}" autocomplete="off"></div>
     <div id="film-results" style="margin-top:12px"></div>`, {
     onMount: (panel, close) => {
       const input = panel.querySelector('#film-query');
@@ -529,7 +530,7 @@ export async function addFilmToListSheet(listId) {
       input.addEventListener('input', () => {
         clearTimeout(timer);
         const query = input.value.trim();
-        if (!query) { results.innerHTML = '<p class="muted" style="font-size:11.5px">Digite para buscar.</p>'; return; }
+        if (!query) { results.innerHTML = `<p class="muted" style="font-size:11.5px">${t('lists.typeToSearch')}</p>`; return; }
         timer = setTimeout(async () => {
           try {
             const found = await get(`/films?q=${encodeURIComponent(query)}`, 5000);
@@ -539,12 +540,12 @@ export async function addFilmToListSheet(listId) {
                   <div><div class="listrow__title">${esc(f.title)}</div><div class="listrow__meta">${f.year || ''}</div></div>
                   <span style="margin-left:auto">${icon('plus')}</span>
                 </button>`).join('')
-              : '<p class="muted" style="font-size:11.5px">Nenhum jogo encontrado.</p>';
+              : `<p class="muted" style="font-size:11.5px">${t('lists.notFound')}</p>`;
             results.querySelectorAll('[data-film]').forEach((button) => {
               button.addEventListener('click', async () => {
                 try {
                   await send(`/lists/${listId}`, 'POST', { film_id: Number(button.dataset.film) });
-                  toast('Jogo adicionado.');
+                  toast(t('lists.addedShort'));
                   close();
                   location.reload();
                 } catch (err) { toast(err.message); }
@@ -573,27 +574,27 @@ export async function diary() {
 
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
-    <h1 style="font-size:22px;font-weight:700">Meu diário</h1>
-    <span class="muted" style="margin-left:auto;font-size:11.5px">${plural(items.length, 'registro', 'registros')}</span>
+    <h1 style="font-size:22px;font-weight:700">${t('diary.title')}</h1>
+    <span class="muted" style="margin-left:auto;font-size:11.5px">${count(items.length, 'common.entries')}</span>
   </div>
   ${items.length
     ? [...groups.entries()].map(([month, entries]) => `
       <section class="section" style="margin-top:20px">
-        <div class="eyebrow" style="margin-bottom:10px">${month ? new Date(`${month}-02`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : 'Sem data'}</div>
+        <div class="eyebrow" style="margin-bottom:10px">${monthYear(month) || t('diary.noDate')}</div>
         ${entries.map((entry) => `<div class="listrow">
           <a href="/jogo/${entry.film_id}" style="display:flex;gap:12px;align-items:flex-start;flex:1;min-width:0">
             <img data-fade src="${media(entry.poster)}" alt="" style="width:46px;height:66px;border-radius:7px;object-fit:cover;flex:0 0 auto">
             <div style="min-width:0">
               <div class="listrow__title">${esc(entry.title)}</div>
-              <div class="listrow__meta">${esc(entry.watched_date || '')}${entry.rewatch ? ' · rejogado' : ''}${entry.public ? '' : ' · privado'}</div>
+              <div class="listrow__meta">${esc(entry.watched_date || '')}${entry.rewatch ? ` · ${t('common.replayed')}` : ''}${entry.public ? '' : ` · ${t('common.private')}`}</div>
               ${entry.rating ? stars(entry.rating) : ''}
               ${entry.review ? `<p class="reviewcard__text" style="margin-top:5px">${esc(entry.review)}</p>` : ''}
             </div>
           </a>
-          <button class="icon-btn" data-act="delete-diary" data-id="${entry.id}" aria-label="Excluir registro" style="margin-left:auto;flex:0 0 auto">${icon('trash')}</button>
+          <button class="icon-btn" data-act="delete-diary" data-id="${entry.id}" aria-label="${t('diary.deleteAria')}" style="margin-left:auto;flex:0 0 auto">${icon('trash')}</button>
         </div>`).join('')}
       </section>`).join('')
-    : emptyState('Diário vazio', 'Cada jogo que você registra aparece aqui, em ordem.', `<a class="btn btn--pink btn--sm" href="/explorar">Escolher um jogo</a>`)}`;
+    : emptyState(t('diary.emptyTitle'), t('diary.emptyText'), `<a class="btn btn--pink btn--sm" href="/explorar">${t('home.chooseGame')}</a>`)}`;
 }
 
 export async function watchlist() {
@@ -602,12 +603,12 @@ export async function watchlist() {
   const items = entries.filter((e) => e.watchlist);
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
-    <h1 style="font-size:22px;font-weight:700">Quero jogar</h1>
-    <span class="muted" style="margin-left:auto;font-size:11.5px">${plural(items.length, 'jogo', 'jogos')}</span>
+    <h1 style="font-size:22px;font-weight:700">${t('watchlist.title')}</h1>
+    <span class="muted" style="margin-left:auto;font-size:11.5px">${count(items.length, 'common.games')}</span>
   </div>
   ${items.length
     ? `<div class="grid-4" style="margin-top:8px">${items.map((e) => poster({ ...e, id: e.film_id }, { title: true })).join('')}</div>`
-    : emptyState('Sua fila está vazia', 'Toque em “Quero jogar” na página de um jogo para salvar aqui.', `<a class="btn btn--pink btn--sm" href="/explorar">Explorar catálogo</a>`)}`;
+    : emptyState(t('watchlist.emptyTitle'), t('watchlist.emptyText'), `<a class="btn btn--pink btn--sm" href="/explorar">${t('watchlist.explore')}</a>`)}`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -622,18 +623,18 @@ export async function community() {
   reviewOffset = reviews.length;
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
-    <h1 style="font-size:22px;font-weight:700">Comunidade</h1>
+    <h1 style="font-size:22px;font-weight:700">${t('community.title')}</h1>
     ${state.user ? `<a class="btn btn--ghost btn--sm" href="/notificacoes" style="margin-left:auto">${icon('bell')}</a>` : ''}
   </div>
   ${reviews.length
     ? `<div id="review-feed">${reviews.map(reviewCard).join('')}</div>
-       <div id="review-more" style="margin-top:14px">${reviews.length >= PAGE ? '<button class="btn btn--ghost btn--block" data-act="more-reviews">Carregar mais</button>' : ''}</div>`
-    : emptyState('Nada por aqui ainda', 'As reviews da comunidade aparecem neste espaço.', `<a class="btn btn--pink btn--sm" href="/explorar">Ver jogos</a>`)}`;
+       <div id="review-more" style="margin-top:14px">${reviews.length >= PAGE ? `<button class="btn btn--ghost btn--block" data-act="more-reviews">${t('common.loadMore')}</button>` : ''}</div>`
+    : emptyState(t('community.emptyTitle'), t('community.emptyText'), `<a class="btn btn--pink btn--sm" href="/explorar">${t('community.seeGames')}</a>`)}`;
 }
 
 export async function moreReviews(button) {
   button.disabled = true;
-  button.textContent = 'Carregando…';
+  button.textContent = t('common.loading');
   try {
     const next = await get(`/reviews?limit=${PAGE}&offset=${reviewOffset}`, 0);
     reviewOffset += next.length;
@@ -641,12 +642,12 @@ export async function moreReviews(button) {
     if (next.length < PAGE) button.remove();
     else {
       button.disabled = false;
-      button.textContent = 'Carregar mais';
+      button.textContent = t('common.loadMore');
     }
   } catch (error) {
     toast(error.message);
     button.disabled = false;
-    button.textContent = 'Carregar mais';
+    button.textContent = t('common.loadMore');
   }
 }
 
@@ -655,22 +656,23 @@ export async function notifications() {
   const items = await get('/notifications', 5000);
   const line = (n) => {
     const who = `<b>${esc(n.username)}</b>`;
-    if (n.type === 'follow') return `${who} começou a seguir você.`;
-    if (n.type === 'like') return `${who} curtiu sua review de <b>${esc(n.film_title)}</b>.`;
-    if (n.type === 'comment') return `${who} comentou sua review de <b>${esc(n.film_title)}</b>.`;
-    return `${who} registrou <b>${esc(n.film_title)}</b>.`;
+    const title = `<b>${esc(n.film_title)}</b>`;
+    if (n.type === 'follow') return t('notifications.follow', { who });
+    if (n.type === 'like') return t('notifications.like', { who, title });
+    if (n.type === 'comment') return t('notifications.comment', { who, title });
+    return t('notifications.logged', { who, title });
   };
   const href = (n) => (n.type === 'follow' ? `/perfil/${n.user_id}` : `/jogo/${n.film_id}`);
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
-    <h1 style="font-size:22px;font-weight:700">Notificações</h1>
+    <h1 style="font-size:22px;font-weight:700">${t('notifications.title')}</h1>
   </div>
   ${items.length
     ? items.map((n) => `<a class="notif" href="${href(n)}">
         ${avatar({ id: n.user_id, username: n.username, has_avatar: n.has_avatar }, 'avatar--sm')}
         <div class="notif__body">${line(n)}<div class="notif__time">${when(n.at)}</div></div>
       </a>`).join('')
-    : emptyState('Tudo em dia', 'Curtidas, comentários e novos seguidores aparecem aqui.')}`;
+    : emptyState(t('notifications.emptyTitle'), t('notifications.emptyText'))}`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -680,72 +682,108 @@ export async function notifications() {
 export async function settings() {
   if (!state.user) { location.assign('/login'); return ''; }
   const u = state.user;
+  const active = normalizeLang(u.lang) || getLang();
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
-    <h1 style="font-size:22px;font-weight:700">Ajustes</h1>
+    <h1 style="font-size:22px;font-weight:700">${t('settings.title')}</h1>
   </div>
   <div style="display:flex;align-items:center;gap:14px;margin-bottom:22px">
     ${avatar({ ...u, id: u.id }, 'avatar--lg')}
     <div><div style="font-weight:700">${esc(u.username)}</div><div class="muted" style="font-size:11.5px">${esc(u.email || '')}</div></div>
   </div>
+
+  <div class="field">
+    <span class="field__label">${t('settings.language')}</span>
+    <div class="lang-options" id="lang-options" role="radiogroup" aria-label="${t('settings.language')}">
+      ${LANGS.map((lang) => `<button type="button" class="lang-option ${lang.code === active ? 'is-active' : ''}"
+        data-lang="${lang.code}" role="radio" aria-checked="${lang.code === active}">
+        <span class="lang-option__code">${lang.short}</span>
+        <span>${esc(lang.label)}</span>
+        ${lang.code === active ? `<span class="lang-option__check">${icon('check')}</span>` : ''}
+      </button>`).join('')}
+    </div>
+    <span class="muted" style="font-size:10.5px">${t('settings.languageHint')}</span>
+  </div>
+
   <form id="settings-form">
     <div class="field">
-      <span class="field__label">Foto de perfil</span>
+      <span class="field__label">${t('settings.avatar')}</span>
       <label class="file-pick">
         <input class="sr-only" type="file" name="avatar" accept="image/png,image/jpeg,image/webp" id="avatar-input">
-        <span class="btn btn--ghost btn--sm">${icon('plus')} Escolher imagem</span>
-        <span class="file-pick__name" id="avatar-name">Nenhum arquivo</span>
+        <span class="btn btn--ghost btn--sm">${icon('plus')} ${t('settings.chooseImage')}</span>
+        <span class="file-pick__name" id="avatar-name">${t('common.noFile')}</span>
       </label>
     </div>
     <div class="field">
-      <span class="field__label">Banner do perfil</span>
+      <span class="field__label">${t('settings.banner')}</span>
       <label class="file-pick">
         <input class="sr-only" type="file" name="banner" accept="image/png,image/jpeg,image/webp" id="banner-input">
-        <span class="btn btn--ghost btn--sm">${icon('plus')} Escolher banner</span>
-        <span class="file-pick__name" id="banner-name">Nenhum arquivo</span>
+        <span class="btn btn--ghost btn--sm">${icon('plus')} ${t('settings.chooseBanner')}</span>
+        <span class="file-pick__name" id="banner-name">${t('common.noFile')}</span>
       </label>
-      <span class="muted" style="font-size:10.5px">Imagem ampla, até 2 MB. Aparece no topo do perfil.</span>
+      <span class="muted" style="font-size:10.5px">${t('settings.bannerHint')}</span>
     </div>
     <div class="profile-actions" style="margin:0 0 16px">
-      ${state.user.has_avatar ? '<button type="button" class="btn btn--ghost btn--sm" data-act="remove-avatar">Remover foto</button>' : ''}
-      ${state.user.has_banner ? '<button type="button" class="btn btn--ghost btn--sm" data-act="remove-banner">Remover banner</button>' : ''}
+      ${state.user.has_avatar ? `<button type="button" class="btn btn--ghost btn--sm" data-act="remove-avatar">${t('settings.removeAvatar')}</button>` : ''}
+      ${state.user.has_banner ? `<button type="button" class="btn btn--ghost btn--sm" data-act="remove-banner">${t('settings.removeBanner')}</button>` : ''}
     </div>
-    <label class="field"><span class="field__label">Biografia</span>
-      <textarea class="textarea" name="bio" maxlength="500" style="min-height:90px" placeholder="Conte o que você costuma jogar">${esc(u.bio || '')}</textarea>
+    <label class="field"><span class="field__label">${t('settings.bio')}</span>
+      <textarea class="textarea" name="bio" maxlength="500" style="min-height:90px" placeholder="${t('settings.bioPlaceholder')}">${esc(u.bio || '')}</textarea>
     </label>
-    <label class="field"><span class="field__label">Cidade</span>
-      <input class="input" name="location" maxlength="100" value="${esc(u.location || '')}" placeholder="Onde você joga">
+    <label class="field"><span class="field__label">${t('settings.city')}</span>
+      <input class="input" name="location" maxlength="100" value="${esc(u.location || '')}" placeholder="${t('settings.cityPlaceholder')}">
     </label>
     <p class="form-error" id="settings-error" hidden></p>
-    <button class="btn btn--pink btn--block" type="submit">Salvar alterações</button>
+    <button class="btn btn--pink btn--block" type="submit">${t('common.save')}</button>
   </form>
-  <button class="btn btn--ghost btn--block" data-act="logout" style="margin-top:12px">${icon('logout')} Sair da conta</button>`;
+  <button class="btn btn--ghost btn--block" data-act="logout" style="margin-top:12px">${icon('logout')} ${t('settings.logout')}</button>`;
 }
 
 export function bindSettings() {
   const form = $('#settings-form');
   if (!form) return;
+
+  // Troca de idioma: aplica na hora, salva na conta e redesenha a tela.
+  $$('#lang-options [data-lang]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const code = button.dataset.lang;
+      if (code === getLang()) return;
+      setLang(code);
+      state.user.lang = code;
+      try {
+        await send('/profile', 'POST', { lang: code });
+      } catch (error) {
+        toast(error.message);
+      }
+      // Redesenha só esta tela: o roteador recarregaria a rota inteira.
+      const view = $('#view');
+      view.innerHTML = await settings();
+      hydrateImages(view);
+      bindSettings();
+    });
+  });
+
   const input = $('#avatar-input');
   input?.addEventListener('change', () => {
     const file = input.files?.[0];
-    $('#avatar-name').textContent = file ? file.name : 'Nenhum arquivo';
+    $('#avatar-name').textContent = file ? file.name : t('common.noFile');
   });
   const bannerInput = $('#banner-input');
   bannerInput?.addEventListener('change', () => {
     const file = bannerInput.files?.[0];
-    $('#banner-name').textContent = file ? file.name : 'Nenhum arquivo';
+    $('#banner-name').textContent = file ? file.name : t('common.noFile');
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(form);
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
-    button.textContent = 'Salvando…';
+    button.textContent = t('common.saving');
     try {
       for (const [field, endpoint] of [['avatar', '/profile/avatar'], ['banner', '/profile/banner']]) {
         const file = data.get(field);
         if (!file || !file.size) continue;
-        if (file.size > 2 * 1024 * 1024) throw new Error('A imagem deve ter até 2 MB.');
+        if (file.size > 2 * 1024 * 1024) throw new Error(t('error.imageTooBig'));
         const image = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
@@ -757,14 +795,14 @@ export function bindSettings() {
       await send('/profile', 'POST', { bio: data.get('bio'), location: data.get('location') });
       const { user } = await get('/session', 0);
       state.user = user;
-      toast('Perfil atualizado.');
+      toast(t('settings.updated'));
       location.assign(`/perfil/${user.id}`);
     } catch (err) {
       const box = $('#settings-error');
       box.textContent = err.message;
       box.hidden = false;
       button.disabled = false;
-      button.textContent = 'Salvar alterações';
+      button.textContent = t('common.save');
     }
   });
 }
@@ -772,14 +810,14 @@ export function bindSettings() {
 
 export async function connectionsSheet(id, type) {
   const people = await get(`/users/${id}/connections?type=${type}`, 5000);
-  const title = type === 'following' ? 'Seguindo' : 'Seguidores';
-  sheet(`<div class="sheet__head"><h2 class="sheet__title">${title}</h2><button class="icon-btn" data-sheet-close aria-label="Fechar">${icon('close')}</button></div>
+  const title = type === 'following' ? t('connections.following') : t('connections.followers');
+  sheet(`<div class="sheet__head"><h2 class="sheet__title">${title}</h2><button class="icon-btn" data-sheet-close aria-label="${t('common.close')}">${icon('close')}</button></div>
     ${people.length
       ? people.map((person) => `<a class="listrow" href="/perfil/${person.id}" data-sheet-close>
           ${avatar({ id: person.id, username: person.username, has_avatar: person.has_avatar }, 'avatar--sm')}
           <div><div class="listrow__title">${esc(person.username)}</div></div>
         </a>`).join('')
-      : '<p class="muted" style="font-size:12px">Ninguém por aqui ainda.</p>'}`, {
+      : `<p class="muted" style="font-size:12px">${t('connections.empty')}</p>`}`, {
     onMount: (panel, close) => {
       panel.querySelectorAll('a[data-sheet-close]').forEach((link) => {
         link.addEventListener('click', (event) => {

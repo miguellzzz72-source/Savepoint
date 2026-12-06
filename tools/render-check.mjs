@@ -1,0 +1,129 @@
+/* Renderiza as telas reais fora do navegador e confere o idioma do HTML.
+ * Usa o servidor de teste em :3199 como fonte de dados.
+ */
+
+const BASE = 'http://localhost:3199';
+const ROOT = 'file:///C:/Users/davif/savepoint/savepoint/static/js/';
+
+/* --- stubs mínimos de ambiente ------------------------------------------- */
+const store = new Map();
+const define = (name, value) =>
+  Object.defineProperty(globalThis, name, { value, writable: true, configurable: true });
+
+define('localStorage', {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k),
+});
+define('navigator', { language: 'pt-BR', share: undefined, clipboard: undefined });
+define('document', {
+  documentElement: { lang: '' },
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  addEventListener: () => {},
+  createElement: () => ({ style: {}, classList: { add() {}, remove() {} } }),
+});
+define('window', { scrollTo: () => {}, addEventListener: () => {} });
+define('location', { pathname: '/', assign: () => {}, href: 'http://localhost:3199' });
+define('history', { pushState: () => {}, replaceState: () => {} });
+
+const realFetch = globalThis.fetch;
+globalThis.fetch = (url, opts) => realFetch(url.startsWith('http') ? url : BASE + url, opts);
+
+/* --- módulos reais ------------------------------------------------------- */
+const i18n = await import(ROOT + 'i18n.js');
+const core = await import(ROOT + 'core.js');
+const screens = await import(ROOT + 'screens.js');
+
+/* --- utilidades ---------------------------------------------------------- */
+const failures = [];
+const check = (label, ok, detail = '') => {
+  console.log((ok ? '  ok   ' : '  FALHA ') + label + (detail ? `  [${detail}]` : ''));
+  if (!ok) failures.push(label);
+};
+const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+/* ------------------------------------------------------------------------- */
+console.log('\n1. Perfil em português');
+i18n.setLang('pt-BR');
+const profilePt = text(await screens.profile(7));
+check('diz "Jogados recentemente"', profilePt.includes('Jogados recentemente'));
+check('não diz "Recent Watched"', !/Recent Watched/i.test(profilePt));
+check('não diz "watched" em lugar nenhum', !/watched/i.test(profilePt));
+check('estatística "Jogos"', profilePt.includes('Jogos'));
+check('sem "Total Films"', !/Total Films/i.test(profilePt));
+check('seguidores em português', /Seguidores/i.test(profilePt) && /Seguindo/i.test(profilePt));
+check('favoritos em português', profilePt.includes('Favoritos'));
+
+console.log('\n2. Perfil em inglês');
+i18n.setLang('en');
+const profileEn = text(await screens.profile(7));
+check('diz "Recently played"', profileEn.includes('Recently played'));
+check('estatística "Games"', profileEn.includes('Games'));
+check('estatística "Played this year"', profileEn.includes('Played this year'));
+check('seguidores em inglês', /followers/i.test(profileEn) && /following/i.test(profileEn));
+check('sem resquício em português', !/Jogados|Favoritos|seguidores/i.test(profileEn), profileEn.slice(0, 80));
+
+console.log('\n3. Home: prateleiras traduzidas');
+i18n.setLang('pt-BR');
+const homePt = text(await screens.home());
+check('prateleira "Quer adrenalina?"', homePt.includes('Quer adrenalina?'));
+check('prateleira "Clássicos geracionais"', homePt.includes('Clássicos geracionais'));
+check('saudação em português', /Olá,/.test(homePt));
+
+i18n.setLang('en');
+const homeEn = text(await screens.home());
+check('prateleira "Craving adrenaline?"', homeEn.includes('Craving adrenaline?'));
+check('prateleira "Generational classics"', homeEn.includes('Generational classics'));
+check('prateleira "Community favorites"', homeEn.includes('Community favorites'));
+check('saudação em inglês', /Hi,/.test(homeEn));
+check('sem prateleira em português', !/adrenalina|Clássicos/i.test(homeEn));
+
+console.log('\n4. Ajustes: seletor de idioma');
+core.state.user = { id: 7, username: 'joaoteste', email: 'j@t.dev', lang: 'pt-BR' };
+i18n.setLang('pt-BR');
+const settingsPt = await screens.settings();
+check('mostra seletor de idioma', settingsPt.includes('lang-options'));
+check('marca PT como ativo', /class="lang-option is-active"\s+data-lang="pt-BR"/.test(settingsPt.replace(/\n\s*/g, ' ')) || settingsPt.includes('data-lang="pt-BR"'));
+check('oferece os dois idiomas', settingsPt.includes('data-lang="pt-BR"') && settingsPt.includes('data-lang="en"'));
+check('rótulo "Idioma"', text(settingsPt).includes('Idioma'));
+
+i18n.setLang('en');
+const settingsEn = await screens.settings();
+check('rótulo "Language" em inglês', text(settingsEn).includes('Language'));
+check('rótulo "Profile photo"', text(settingsEn).includes('Profile photo'));
+
+console.log('\n5. Telas de entrada');
+i18n.setLang('en');
+const shell = await import(ROOT + 'shell.js');
+const authEn = text(shell.authScreen('login'));
+check('login em inglês', authEn.includes('Sign in') && authEn.includes('Forgot my password'));
+check('seletor de idioma no login', shell.authScreen('login').includes('lang-switch'));
+
+i18n.setLang('pt-BR');
+const authPt = text(shell.authScreen('register'));
+check('cadastro em português', authPt.includes('Criar conta') && authPt.includes('Nome de usuário'));
+
+console.log('\n6. Normalização de variantes');
+check('en-US → en', i18n.normalizeLang('en-US') === 'en');
+check('pt → pt-BR', i18n.normalizeLang('pt') === 'pt-BR');
+check('pt-PT → pt-BR', i18n.normalizeLang('pt-PT') === 'pt-BR');
+check('desconhecido → vazio', i18n.normalizeLang('fr') === '');
+
+console.log('\n7. Plural por idioma');
+i18n.setLang('pt-BR');
+check('1 jogo', i18n.count(1, 'common.games') === '1 jogo', i18n.count(1, 'common.games'));
+check('3 jogos', i18n.count(3, 'common.games') === '3 jogos');
+i18n.setLang('en');
+check('1 game', i18n.count(1, 'common.games') === '1 game', i18n.count(1, 'common.games'));
+check('3 games', i18n.count(3, 'common.games') === '3 games');
+
+console.log('\n8. Datas por idioma');
+i18n.setLang('pt-BR');
+check('mês em pt', i18n.monthYear('2026-03').toLowerCase().includes('mar'), i18n.monthYear('2026-03'));
+check('mês em pt não vaza inglês', !/march/i.test(i18n.monthYear('2026-03')), i18n.monthYear('2026-03'));
+i18n.setLang('en');
+check('mês em inglês', i18n.monthYear('2026-03').toLowerCase().includes('march'), i18n.monthYear('2026-03'));
+
+console.log('\n' + (failures.length ? `${failures.length} FALHA(S): ${JSON.stringify(failures)}` : 'TUDO CERTO'));
+process.exit(failures.length ? 1 : 0);

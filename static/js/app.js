@@ -3,8 +3,9 @@
 import { $, $$, esc, get, send, state, setUser, setFilms, toast, hydrateImages, closeSheet } from './core.js';
 import {
   shellMarkup, syncShell, openDrawer, closeDrawer, onboardingScreen, authScreen, bindAuth,
-  recoveryScreen, bindRecovery, resetScreen, bindReset,
+  recoveryScreen, bindRecovery, resetScreen, bindReset, bindLangSwitch,
 } from './shell.js';
+import { t, initLang } from './i18n.js';
 import * as screens from './screens.js';
 
 const view = () => $('#view');
@@ -37,9 +38,9 @@ const ROUTES = [
   { path: /^\/ajustes$/, render: () => screens.settings(), after: () => screens.bindSettings() },
 ];
 
-const notFound = () => `<div class="composer__head" style="padding-top:40px"><h1 style="font-size:22px;font-weight:700">Página não encontrada</h1></div>
-  <p class="muted" style="font-size:12.5px">O endereço que você abriu não existe.</p>
-  <a class="btn btn--pink" href="/" style="margin-top:16px">Voltar ao início</a>`;
+const notFound = () => `<div class="composer__head" style="padding-top:40px"><h1 style="font-size:22px;font-weight:700">${t('error.notFoundTitle')}</h1></div>
+  <p class="muted" style="font-size:12.5px">${t('error.notFoundText')}</p>
+  <a class="btn btn--pink" href="/" style="margin-top:16px">${t('error.goHome')}</a>`;
 
 let renderToken = 0;
 
@@ -55,6 +56,7 @@ export async function render() {
 
   if (route?.onboard?.()) {
     view().innerHTML = onboardingScreen();
+    bindLangSwitch(view());
     hydrateImages(view());
     window.scrollTo(0, 0);
     return;
@@ -84,8 +86,8 @@ export async function render() {
   } catch (error) {
     if (token !== renderToken) return;
     view().innerHTML = `<div class="empty" style="margin-top:30px">
-      <div class="empty__icon">!</div><h3>Não foi possível carregar</h3>
-      <p>${esc(error.message)}</p><button class="btn btn--ghost btn--sm" data-act="reload">Tentar de novo</button></div>`;
+      <div class="empty__icon">!</div><h3>${t('error.loadTitle')}</h3>
+      <p>${esc(error.message)}</p><button class="btn btn--ghost btn--sm" data-act="reload">${t('error.retry')}</button></div>`;
   }
 }
 
@@ -118,15 +120,15 @@ const ACTIONS = {
     }
     try {
       await navigator.clipboard.writeText(location.href);
-      toast('Link copiado.');
+      toast(t('toast.linkCopied'));
     } catch {
-      toast('Copie o endereço do navegador para compartilhar.');
+      toast(t('toast.copyManually'));
     }
   },
   logout: async () => {
     try { await send('/auth/logout', 'POST', {}); } catch { /* sessão já encerrada */ }
     setUser(null);
-    toast('Você saiu da conta.');
+    toast(t('toast.loggedOut'));
     navigate('/');
   },
   'new-list': () => screens.newListSheet(),
@@ -160,10 +162,10 @@ const ACTIONS = {
     } catch (error) { toast(error.message); }
   },
   'delete-list': async (el) => {
-    if (!confirm('Excluir esta lista?')) return;
+    if (!confirm(t('lists.confirmDelete'))) return;
     try {
       await send(`/lists/${el.dataset.id}`, 'DELETE');
-      toast('Lista excluída.');
+      toast(t('lists.deleted'));
       navigate('/listas');
     } catch (error) { toast(error.message); }
   },
@@ -174,21 +176,22 @@ const ACTIONS = {
     } catch (error) { toast(error.message); }
   },
   'delete-diary': async (el) => {
-    if (!confirm('Excluir este registro do diário?')) return;
+    if (!confirm(t('diary.confirmDelete'))) return;
     try {
       await send(`/diary/${el.dataset.id}`, 'DELETE');
-      toast('Registro excluído.');
+      toast(t('diary.deleted'));
       render();
     } catch (error) { toast(error.message); }
   },
 };
 
 async function removeImage(field) {
-  if (!confirm(field === 'avatar' ? 'Remover a foto de perfil?' : 'Remover o banner do perfil?')) return;
+  const question = field === 'avatar' ? t('settings.confirmRemoveAvatar') : t('settings.confirmRemoveBanner');
+  if (!confirm(question)) return;
   try {
     await send(`/profile/${field}`, 'DELETE');
     state.user = (await get('/session', 0)).user;
-    toast('Imagem removida.');
+    toast(t('settings.imageRemoved'));
     render();
   } catch (error) {
     toast(error.message);
@@ -202,7 +205,9 @@ async function toggleEntry(el, key) {
   const current = Boolean(film?.entry?.[key]);
   try {
     await send('/entries', 'POST', { film_id: id, [key]: !current });
-    toast(current ? 'Removido.' : key === 'watchlist' ? 'Adicionado a “Quero jogar”.' : 'Marcado como jogado.');
+    toast(current
+      ? t('watchlist.removed')
+      : key === 'watchlist' ? t('watchlist.added') : t('watchlist.markedPlayed'));
     render();
   } catch (error) { toast(error.message); }
 }
@@ -234,16 +239,25 @@ window.addEventListener('popstate', () => render());
 /* -------------------------------------------------------------------------- */
 
 async function boot() {
-  $('#app').innerHTML = shellMarkup();
-
+  let films = [];
+  let user = null;
   try {
-    const [films, session] = await Promise.all([get('/films', 0), get('/session', 0)]);
-    setFilms(films);
-    setUser(session.user || null);
+    const [catalog, session] = await Promise.all([get('/films', 0), get('/session', 0)]);
+    films = catalog;
+    user = session.user || null;
   } catch {
-    view().innerHTML = `<div class="empty" style="margin-top:60px"><h3>Servidor indisponível</h3><p>Não foi possível falar com o Savepoint agora.</p><button class="btn btn--ghost btn--sm" data-act="reload">Tentar de novo</button></div>`;
+    // Sem catálogo a casca ainda serve; a tela de erro aparece no lugar da rota.
+    $('#app').innerHTML = shellMarkup();
+    view().innerHTML = `<div class="empty" style="margin-top:60px"><h3>${t('error.loadTitle')}</h3><p>${t('error.offline')}</p><button class="btn btn--ghost btn--sm" data-act="reload">${t('error.retry')}</button></div>`;
     return;
   }
+
+  // O idioma precisa estar definido antes de montar a casca: os rótulos da
+  // navegação são gerados junto com ela.
+  initLang(user?.lang);
+  setFilms(films);
+  setUser(user);
+  $('#app').innerHTML = shellMarkup();
 
   await render();
 }
