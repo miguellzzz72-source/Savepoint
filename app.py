@@ -36,6 +36,14 @@ load_dotenv()
 
 DB = os.environ.get('DATABASE_PATH', os.path.join(BASE_DIR, 'savepoint.db'))
 
+# Domínio do app publicado. O gateway nem sempre repassa X-Forwarded-Host (foi
+# o que derrubou cadastro/login depois de uma republicação), e não há .env no
+# sandbox. Manter o host conhecido aqui evita depender do proxy para aceitar
+# o próprio Origin do navegador. PUBLIC_HOST continua valendo para outros
+# domínios, e a checagem continua restrita a estes hosts — nome sufixo
+# compartilhado abriria CSRF entre apps no mesmo domínio da plataforma.
+PUBLIC_FALLBACK_HOSTS = ('wbapp-mpkruhgcvb2r3eebe4lcgf.apps.workbuddy.host',)
+
 DEV_SECRET = 'development-only-change-me'
 CSP = (
     "default-src 'self'; "
@@ -86,7 +94,7 @@ def public_hosts(request):
     o domínio real no `X-Forwarded-Host`; `PUBLIC_HOST` cobre o caso de ele
     não repassar nada.
     """
-    hosts = {request.host}
+    hosts = {request.host, *PUBLIC_FALLBACK_HOSTS}
     forwarded = request.headers.get('X-Forwarded-Host', '')
     if forwarded:
         hosts.add(forwarded.split(',')[0].strip())

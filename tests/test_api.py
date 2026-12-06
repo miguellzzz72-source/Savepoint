@@ -117,4 +117,13 @@ class SavepointTest(unittest.TestCase):
   with patch.dict(os.environ,{'PUBLIC_HOST':'savepoint.example'}):
    r=self.a.post('/api/profile',json={'bio':'x'},headers={'Origin':'https://savepoint.example'})
    self.assertLess(r.status_code,300,r.data)
+  # O gateway publicado parou de mandar X-Forwarded-Host: o host conhecido
+  # precisa bastar, senão cadastro e login morrem com 403 no ar.
+  publico=savepoint.PUBLIC_FALLBACK_HOSTS[0]
+  r=self.a.post('/api/profile',json={'bio':'x'},headers={'Origin':f'https://{publico}'})
+  self.assertLess(r.status_code,300,r.data)
+  # Continua restrito: outro app no mesmo domínio da plataforma não entra.
+  r=self.a.post('/api/profile',json={'bio':'x'},
+                headers={'Origin':'https://outro.apps.workbuddy.host'})
+  self.assertEqual(r.status_code,403)
 if __name__=='__main__': unittest.main()
