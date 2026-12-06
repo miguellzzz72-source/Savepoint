@@ -107,6 +107,9 @@ const PT = {
   'game.markPlayed': 'Já joguei',
   'game.played': 'Jogado',
   'game.list': 'Lista',
+  'game.favorite': 'Favoritar',
+  'game.favorited': 'Favorito',
+  'game.favoriteLimit': 'Você já tem quatro favoritos. Remova um antes de adicionar outro.',
   'game.writeReview': 'Escrever review',
   'game.communityRating': 'Notas da comunidade',
   'game.noRating': 'Nenhuma nota ainda. Seja o primeiro a avaliar.',
@@ -285,6 +288,8 @@ const PT = {
   'toast.linkCopied': 'Link copiado.',
   'toast.copyManually': 'Copie o endereço do navegador para compartilhar.',
   'toast.loggedOut': 'Você saiu da conta.',
+  'toast.favorited': 'Adicionado aos favoritos.',
+  'toast.unfavorited': 'Removido dos favoritos.',
 };
 
 const EN = {
@@ -375,6 +380,9 @@ const EN = {
   'game.markPlayed': "I've played it",
   'game.played': 'Played',
   'game.list': 'List',
+  'game.favorite': 'Favorite',
+  'game.favorited': 'Favorited',
+  'game.favoriteLimit': 'You already have four favorites. Remove one before adding another.',
   'game.writeReview': 'Write a review',
   'game.communityRating': 'Community rating',
   'game.noRating': 'No ratings yet. Be the first to rate it.',
@@ -553,6 +561,8 @@ const EN = {
   'toast.linkCopied': 'Link copied.',
   'toast.copyManually': 'Copy the browser address to share it.',
   'toast.loggedOut': 'You signed out.',
+  'toast.favorited': 'Added to favorites.',
+  'toast.unfavorited': 'Removed from favorites.',
 };
 
 const DICTS = { 'pt-BR': PT, en: EN };

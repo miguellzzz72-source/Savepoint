@@ -87,6 +87,37 @@ slugs = [s['slug'] for s in shelves]
 for slug in ('comunidade', 'dois-d', 'adrenalina', 'console'):
     check(f'prateleira {slug} presente', slug in slugs)
 
+print('\n7. Favoritos do perfil')
+ids = [r['id'] for r in db.rows('SELECT id FROM films ORDER BY id LIMIT 6')]
+c4 = savepoint.app.test_client()
+c4.post('/api/auth/register', json={
+    'username': 'favoritos.teste', 'email': 'fav@teste.dev', 'password': 'senha12345',
+})
+check('ficha devolve favorite=false', c4.get(f'/api/films/{ids[0]}').get_json().get('favorite') is False)
+check('ficha devolve favorites_count', c4.get(f'/api/films/{ids[0]}').get_json().get('favorites_count') == 0)
+
+for i in range(4):
+    r = c4.post(f'/api/favorites/{ids[i]}', json={})
+    check(f'favoritar jogo {i + 1}', r.status_code == 200, str(r.status_code))
+
+check('ficha marca favorite=true', c4.get(f'/api/films/{ids[0]}').get_json().get('favorite') is True)
+check('contador chegou a 4', c4.get(f'/api/films/{ids[0]}').get_json().get('favorites_count') == 4)
+
+r = c4.post(f'/api/favorites/{ids[4]}', json={})
+check('quinto favorito recusado', r.status_code == 400, str(r.status_code))
+
+r = c4.post(f'/api/favorites/{ids[0]}', json={})
+check('desfavoritar', r.status_code == 200, str(r.status_code))
+check('contador voltou a 3', c4.get(f'/api/films/{ids[0]}').get_json().get('favorites_count') == 3)
+check('favorite voltou a false', c4.get(f'/api/films/{ids[0]}').get_json().get('favorite') is False)
+
+r = c4.post(f'/api/favorites/{ids[4]}', json={})
+check('agora o quinto entra', r.status_code == 200, str(r.status_code))
+
+me = c4.get('/api/session').get_json()['user']
+profile = c4.get(f"/api/users/{me['id']}").get_json()
+check('perfil lista 4 favoritos', len(profile.get('favorites') or []) == 4, str(len(profile.get('favorites') or [])))
+
 for suffix in ('', '-wal', '-shm'):
     try:
         os.remove(tmp + suffix)

@@ -2,7 +2,7 @@
  * Usa o servidor de teste em :3199 como fonte de dados.
  */
 
-const BASE = 'http://localhost:3199';
+const BASE = 'http://localhost:3100';
 const ROOT = 'file:///C:/Users/davif/savepoint/savepoint/static/js/';
 
 /* --- stubs mínimos de ambiente ------------------------------------------- */
@@ -124,6 +124,23 @@ check('mês em pt', i18n.monthYear('2026-03').toLowerCase().includes('mar'), i18
 check('mês em pt não vaza inglês', !/march/i.test(i18n.monthYear('2026-03')), i18n.monthYear('2026-03'));
 i18n.setLang('en');
 check('mês em inglês', i18n.monthYear('2026-03').toLowerCase().includes('march'), i18n.monthYear('2026-03'));
+
+console.log('\n9. Botão de favorito na ficha do jogo');
+i18n.setLang('pt-BR');
+const gamePt = await screens.game(1);
+check('tem o botão data-act="favorite"', gamePt.includes('data-act="favorite"'));
+check('rótulo "Favoritar"', text(gamePt).includes('Favoritar'));
+i18n.setLang('en');
+const gameEn = await screens.game(1);
+check('rótulo "Favorite" em inglês', text(gameEn).includes('Favorite'));
+check('não vaza português', !/Favoritar/.test(text(gameEn)));
+
+console.log('\n10. Estado vazio dos favoritos');
+core.state.user = { id: 7, username: 'joaoteste', email: 'j@t.dev', lang: 'pt-BR' };
+i18n.setLang('pt-BR');
+const mePt = await screens.profile(7);
+check('convite para escolher jogo', text(mePt).includes('Escolher um jogo'));
+check('explica o limite de quatro', /quatro favoritos/i.test(text(mePt)));
 
 console.log('\n' + (failures.length ? `${failures.length} FALHA(S): ${JSON.stringify(failures)}` : 'TUDO CERTO'));
 process.exit(failures.length ? 1 : 0);

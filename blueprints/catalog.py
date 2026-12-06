@@ -125,6 +125,8 @@ def film(film_id):
     found['platforms'] = found.get('platforms') or ''
     found['entry'] = db.one('SELECT * FROM entries WHERE film_id=? AND user_id=?', (film_id, uid))
     found['favorite'] = bool(db.one('SELECT 1 FROM favorites WHERE film_id=? AND user_id=?', (film_id, uid)))
+    # O perfil mostra no máximo quatro; o cliente avisa antes de esbarrar no limite.
+    found['favorites_count'] = db.scalar('SELECT count(*) FROM favorites WHERE user_id=?', (uid,), 0)
     found['community'] = db.one(
         'SELECT count(rating) n, round(avg(rating),1) avg FROM entries WHERE film_id=? AND public=1',
         (film_id,),

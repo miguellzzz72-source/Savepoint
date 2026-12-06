@@ -147,6 +147,25 @@ const ACTIONS = {
   },
   watchlist: (el) => toggleEntry(el, 'watchlist'),
   watched: (el) => toggleEntry(el, 'watched'),
+  favorite: async (el) => {
+    if (!(await requireUser())) return;
+    const id = Number(el.dataset.id);
+    const film = await get(`/films/${id}`, 0).catch(() => null);
+    const current = Boolean(film?.favorite);
+    // Avisa antes de chamar a API: o limite é de quatro e a mensagem do
+    // servidor é sempre em português.
+    if (!current && (film?.favorites_count || 0) >= 4) {
+      toast(t('game.favoriteLimit'));
+      return;
+    }
+    try {
+      await send(`/favorites/${id}`, 'POST', {});
+      toast(current ? t('toast.unfavorited') : t('toast.favorited'));
+      render();
+    } catch (error) {
+      toast(error.message);
+    }
+  },
   follow: async (el) => {
     if (!(await requireUser())) return;
     try {

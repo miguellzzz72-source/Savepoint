@@ -223,6 +223,9 @@ export async function game(id) {
       </button>
     </div>
     <div class="game-actions__row">
+      <button class="btn btn--ghost" data-act="favorite" data-id="${film.id}" ${film.favorite ? 'style="color:var(--pink);border-color:rgba(243,169,174,.45)"' : ''}>
+        ${film.favorite ? `${icon('heart')} ${t('game.favorited')}` : `${icon('heart')} ${t('game.favorite')}`}
+      </button>
       <button class="btn btn--ghost" data-act="add-to-list" data-id="${film.id}">${icon('plus')} ${t('game.list')}</button>
       <a class="btn btn--ghost" href="/review/${film.id}">${icon('edit')} ${t('game.writeReview')}</a>
       <button class="btn btn--ghost" data-act="share" aria-label="${t('profile.share')}">${icon('share')}</button>
@@ -315,7 +318,7 @@ export async function profile(id) {
     <div class="section__head section__head--center"><h2 class="section__title">${t('profile.favorites')}</h2></div>
     ${favorites.length
       ? `<div class="grid-4">${favorites.map((f) => poster(f)).join('')}</div>`
-      : `<div class="favorite-slots">${[1, 2, 3, 4].map(() => '<span class="favorite-slot"></span>').join('')}<p>${t('profile.favoritesEmpty')}</p></div>`}
+      : `<div class="favorite-slots">${[1, 2, 3, 4].map(() => '<span class="favorite-slot"></span>').join('')}<p>${t('profile.favoritesEmpty')}</p>${isMe ? `<a class="btn btn--ghost btn--sm" href="/explorar">${t('home.chooseGame')}</a>` : ''}</div>`}
   </section>
 
   <section class="section">
