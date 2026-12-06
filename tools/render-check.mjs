@@ -195,6 +195,17 @@ globalThis.fetch = (url, opts = {}) => {
   return realFetch(full, { ...opts, headers });
 };
 
+// Arquétipo e sugestão só aparecem com histórico. O usuário de teste nasce
+// vazio; sem registrar um jogo as assertivas abaixo mediriam o estado vazio,
+// não o recurso. Film 1 é RPG, o que resolve num arquétipo conhecido.
+const seeded = await globalThis.fetch('/api/entries', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ film_id: 1, status: 'completed', rating: 5, hours: 58, platform: 'PC' }),
+});
+check('registro de teste criado', seeded.ok, `status=${seeded.status}`);
+core.invalidate();
+
 i18n.setLang('pt-BR');
 const statsPt = text(await screens.stats());
 check('título "Suas estatísticas"', statsPt.includes('Suas estatísticas'));
