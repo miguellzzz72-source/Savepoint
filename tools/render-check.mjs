@@ -30,6 +30,22 @@ define('history', { pushState: () => {}, replaceState: () => {} });
 const realFetch = globalThis.fetch;
 globalThis.fetch = (url, opts) => realFetch(url.startsWith('http') ? url : BASE + url, opts);
 
+/* O id do perfil não pode ser fixo: o banco de dev muda (contas de teste vão e
+   vêm) e um id morto derrubava a checagem inteira. Procura um usuário real,
+   preferindo um que tenha histórico para as estatísticas terem o que mostrar. */
+const UID = await (async () => {
+  let fallback = null;
+  for (let id = 1; id <= 12; id += 1) {
+    const response = await realFetch(`${BASE}/api/users/${id}`);
+    if (!response.ok) continue;
+    const user = await response.json();
+    if ((user.recent || []).length) return id;
+    fallback = fallback ?? id;
+  }
+  if (fallback) return fallback;
+  throw new Error('nenhum usuário no banco de teste');
+})();
+
 /* --- módulos reais ------------------------------------------------------- */
 const i18n = await import(ROOT + 'i18n.js');
 const core = await import(ROOT + 'core.js');
@@ -46,7 +62,7 @@ const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 /* ------------------------------------------------------------------------- */
 console.log('\n1. Perfil em português');
 i18n.setLang('pt-BR');
-const profilePt = text(await screens.profile(7));
+const profilePt = text(await screens.profile(UID));
 check('diz "Jogados recentemente"', profilePt.includes('Jogados recentemente'));
 check('não diz "Recent Watched"', !/Recent Watched/i.test(profilePt));
 check('não diz "watched" em lugar nenhum', !/watched/i.test(profilePt));
@@ -57,7 +73,7 @@ check('favoritos em português', profilePt.includes('Favoritos'));
 
 console.log('\n2. Perfil em inglês');
 i18n.setLang('en');
-const profileEn = text(await screens.profile(7));
+const profileEn = text(await screens.profile(UID));
 check('diz "Recently played"', profileEn.includes('Recently played'));
 check('estatística "Games"', profileEn.includes('Games'));
 check('estatística "Played this year"', profileEn.includes('Played this year'));
@@ -80,7 +96,7 @@ check('saudação em inglês', /Hi,/.test(homeEn));
 check('sem prateleira em português', !/adrenalina|Clássicos/i.test(homeEn));
 
 console.log('\n4. Ajustes: seletor de idioma');
-core.state.user = { id: 7, username: 'joaoteste', email: 'j@t.dev', lang: 'pt-BR' };
+core.state.user = { id: UID, username: 'joaoteste', email: 'j@t.dev', lang: 'pt-BR' };
 i18n.setLang('pt-BR');
 const settingsPt = await screens.settings();
 check('mostra seletor de idioma', settingsPt.includes('lang-options'));
@@ -136,9 +152,9 @@ check('rótulo "Favorite" em inglês', text(gameEn).includes('Favorite'));
 check('não vaza português', !/Favoritar/.test(text(gameEn)));
 
 console.log('\n10. Bloco de favoritos do perfil');
-core.state.user = { id: 7, username: 'joaoteste', email: 'j@t.dev', lang: 'pt-BR' };
+core.state.user = { id: UID, username: 'joaoteste', email: 'j@t.dev', lang: 'pt-BR' };
 i18n.setLang('pt-BR');
-const mePt = await screens.profile(7);
+const mePt = await screens.profile(UID);
 check('título "Favoritos"', text(mePt).includes('Favoritos'));
 // O usuário de teste pode ou não ter favoritos; o que importa é que o bloco
 // renderiza um dos dois estados, nunca os dois nem nenhum.

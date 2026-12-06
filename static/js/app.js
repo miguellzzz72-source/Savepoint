@@ -28,6 +28,7 @@ const ROUTES = [
   { path: /^\/explorar$/, render: () => screens.explore(new URLSearchParams(location.search)), after: () => screens.bindExplore() },
   { path: /^\/jogo\/(\d+)$/, render: (id) => screens.game(id) },
   { path: /^\/review\/(\d+)$/, render: (id) => screens.review(id), after: (id) => screens.bindReview(Number(id)) },
+  { path: /^\/critica\/(\d+)$/, render: (id) => screens.critique(id), after: (id) => screens.bindCritique(Number(id)) },
   { path: /^\/perfil\/(\d+)$/, render: (id) => screens.profile(id) },
   { path: /^\/listas$/, render: () => screens.lists() },
   { path: /^\/lista\/(\d+)$/, render: (id) => screens.listDetail(id) },
@@ -155,6 +156,17 @@ const ACTIONS = {
     } catch (error) { toast(error.message); }
   },
   connections: (el) => screens.connectionsSheet(Number(el.dataset.id), el.dataset.type),
+  'delete-comment': async (el) => {
+    if (!(await requireUser())) return;
+    if (!confirm(t('comments.confirmDelete'))) return;
+    try {
+      await send(`/comments/${el.dataset.id}`, 'DELETE');
+      // Some sem render(): o comentário é um item de uma lista que o usuário
+      // está lendo, e recarregar a página jogaria tudo para o topo.
+      el.closest('.comment')?.remove();
+      toast(t('comments.deleted'));
+    } catch (error) { toast(error.message); }
+  },
   'remove-avatar': () => removeImage('avatar'),
   'remove-banner': () => removeImage('banner'),
   'add-to-list': (el) => requireUser() && screens.addToListsSheet(Number(el.dataset.id)),

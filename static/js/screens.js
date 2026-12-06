@@ -653,6 +653,129 @@ export function bindReview(filmId) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Crítica (review aberta com os comentários)                                 */
+/* -------------------------------------------------------------------------- */
+
+/* Cada comentário é montado aqui e reaproveitado: a lista inicial vem do
+   servidor, e um comentário novo entra por esta mesma função sem recarregar. */
+const commentRow = (item) => {
+  const mine = state.user?.id === item.user_id;
+  return `<li class="comment" data-comment="${item.id}">
+    <a href="/perfil/${item.user_id}">
+      ${avatar({ id: item.user_id, username: item.username, has_avatar: item.has_avatar }, 'avatar--sm')}
+    </a>
+    <div class="comment__body">
+      <div class="comment__top">
+        <a class="comment__name" href="/perfil/${item.user_id}">${esc(item.username)}</a>
+        <span class="comment__time">${when(item.created)}</span>
+        ${mine ? `<button class="comment__del" type="button" data-act="delete-comment"
+          data-id="${item.id}" aria-label="${t('comments.delete')}">${icon('trash')}</button>` : ''}
+      </div>
+      <p class="comment__text">${esc(item.body)}</p>
+    </div>
+  </li>`;
+};
+
+export async function critique(entryId) {
+  // As duas chamadas são independentes: em paralelo a página abre mais rápido.
+  const [item, comments] = await Promise.all([
+    get(`/reviews/${entryId}`, 15000),
+    get(`/reviews/${entryId}/comments`, 15000),
+  ]);
+  const liked = Boolean(item.liked);
+  return `
+  <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
+    <button class="icon-btn" data-act="back" aria-label="${t('common.back')}">${icon('back')}</button>
+    <h1 class="composer__title">${t('comments.title')}</h1>
+  </div>
+
+  <article class="critique">
+    <a class="critique__film" href="/jogo/${item.film_id}">
+      <img data-fade src="${media(item.poster)}" alt="">
+      <div>
+        <h2>${esc(item.title)}</h2>
+        <p>${item.year || ''}</p>
+      </div>
+    </a>
+
+    <div class="critique__by">
+      <a href="/perfil/${item.user_id}">
+        ${avatar({ id: item.user_id, username: item.username, has_avatar: item.has_avatar }, 'avatar--sm')}
+      </a>
+      <a class="comment__name" href="/perfil/${item.user_id}">${esc(item.username)}</a>
+      ${stars(item.rating)}
+      <span class="comment__time">${when(item.updated)}</span>
+    </div>
+
+    <p class="critique__text">${esc(item.review)}</p>
+
+    <div class="critique__actions">
+      <button class="reviewcard__like ${liked ? 'is-on' : ''}" type="button"
+        data-act="like" data-id="${item.id}" data-liked="${liked ? 1 : 0}"
+        aria-pressed="${liked}" aria-label="${t('review.like')}">
+        ${icon('heart')}<span>${item.likes || 0}</span>
+      </button>
+      <span class="muted" style="font-size:11px">${count(comments.length, 'comments.count')}</span>
+    </div>
+  </article>
+
+  <section class="section">
+    <div class="section__head"><h2 class="section__title">${t('comments.title')}</h2></div>
+    <ul class="comments" id="comments-list">
+      ${comments.length ? comments.map(commentRow).join('') : ''}
+    </ul>
+    ${comments.length
+      ? ''
+      : `<p class="muted" id="comments-empty" style="font-size:12px;padding:4px 0 8px">${t('comments.empty')}</p>`}
+
+    ${state.user
+      ? `<form id="comment-form" class="comment-form">
+          <textarea class="textarea" name="body" id="comment-body" maxlength="1000" rows="3"
+            placeholder="${t('comments.placeholder')}" required></textarea>
+          <div class="comment-form__foot">
+            <span class="muted" style="font-size:10.5px">${t('comments.limit')}</span>
+            <button class="btn btn--pink btn--sm" type="submit">${t('comments.send')}</button>
+          </div>
+          <p class="form-error" id="comment-error" hidden></p>
+        </form>`
+      : `<a class="btn btn--ghost btn--block" href="/login">${t('comments.loginToComment')}</a>`}
+  </section>`;
+}
+
+export function bindCritique(entryId) {
+  const form = $('#comment-form');
+  const list = $('#comments-list');
+  if (!form || !list) return;
+  const error = $('#comment-error');
+  const field = $('#comment-body');
+  const button = form.querySelector('button[type=submit]');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const body = field.value.trim();
+    error.hidden = true;
+    if (!body) return;
+    button.disabled = true;
+    try {
+      const { comment } = await send(`/reviews/${entryId}/comments`, 'POST', { body });
+      // Insere sem render(): o foco e o texto digitado ficariam perdidos no
+      // meio da conversa. O comentário vem do servidor com o id de verdade,
+      // senão o botão de apagar apontaria para um id que não existe.
+      list.insertAdjacentHTML('beforeend', commentRow(comment));
+      $('#comments-empty')?.remove();
+      field.value = '';
+      field.focus();
+      toast(t('comments.sent'));
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+/* -------------------------------------------------------------------------- */
 /* Listas                                                                     */
 /* -------------------------------------------------------------------------- */
 
@@ -950,7 +1073,10 @@ export async function notifications() {
     if (n.type === 'comment') return t('notifications.comment', { who, title });
     return t('notifications.logged', { who, title });
   };
-  const href = (n) => (n.type === 'follow' ? `/perfil/${n.user_id}` : `/jogo/${n.film_id}`);
+  // Curtida, comentário e review novo levam à crítica; só seguir vai ao perfil.
+  const href = (n) => (n.type === 'follow'
+    ? `/perfil/${n.user_id}`
+    : (n.entry_id ? `/critica/${n.entry_id}` : `/jogo/${n.film_id}`));
   return `
   <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
     <h1 style="font-size:22px;font-weight:700">${t('notifications.title')}</h1>

@@ -108,6 +108,7 @@ const PATHS = {
   gamepad: '<rect x="3" y="8" width="18" height="9" rx="4.5"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01"/>',
   eye: '<path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/>',
   trash: '<path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/>',
+  chat: '<path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.5-.3L5 21l1-3.3A6.1 6.1 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/>',
   clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
@@ -219,8 +220,10 @@ export function reviewCard(item) {
   // O botão de curtir não pode ficar dentro do <a>: clique em botão dentro de
   // link é HTML inválido e o navegador dispara os dois. São irmãos.
   const liked = Boolean(item.liked);
+  const comments = Number(item.comments) || 0;
+  // O cartão abre a crítica, não o jogo: é ali que a conversa acontece.
   return `<div class="reviewcard">
-    <a class="reviewcard__link" href="/jogo/${item.film_id}">
+    <a class="reviewcard__link" href="/critica/${item.id}">
       ${avatar({ id: item.user_id, username: item.username, has_avatar: item.has_avatar }, 'avatar--sm')}
       <div class="reviewcard__body">
         <div class="reviewcard__top">
@@ -236,10 +239,16 @@ export function reviewCard(item) {
       </div>
       <div class="reviewcard__poster"><img data-fade loading="lazy" src="${media(item.poster)}" ${item.backdrop ? `data-fallback="${media(item.backdrop)}"` : ''} alt=""></div>
     </a>
-    <button class="reviewcard__like ${liked ? 'is-on' : ''}" type="button"
-      data-act="like" data-id="${item.id}" data-liked="${liked ? 1 : 0}"
-      aria-pressed="${liked}" aria-label="${t('review.like')}">
-      ${icon('heart')}<span>${item.likes || 0}</span>
-    </button>
+    <div class="reviewcard__acts">
+      <button class="reviewcard__like ${liked ? 'is-on' : ''}" type="button"
+        data-act="like" data-id="${item.id}" data-liked="${liked ? 1 : 0}"
+        aria-pressed="${liked}" aria-label="${t('review.like')}">
+        ${icon('heart')}<span>${item.likes || 0}</span>
+      </button>
+      ${comments
+        ? `<a class="reviewcard__like" href="/critica/${item.id}" aria-label="${t('comments.open')}">
+            ${icon('chat')}<span>${comments}</span></a>`
+        : ''}
+    </div>
   </div>`;
 }

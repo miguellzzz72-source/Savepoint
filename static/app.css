@@ -519,10 +519,16 @@ body[data-view="immersive"] .topbar { display: none; }
   color: inherit;
 }
 .reviewcard + .reviewcard { margin-top: 10px; }
-.reviewcard__like {
+/* Curtir e comentar ficam juntos no canto, fora do <a> do cartão. */
+.reviewcard__acts {
   position: absolute;
   right: 10px;
   bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.reviewcard__like {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -544,8 +550,8 @@ body[data-view="immersive"] .topbar { display: none; }
   border-color: rgba(243, 169, 174, .32);
 }
 .reviewcard__like.is-on svg { fill: currentColor; }
-/* O rodapé precisa de folga para o botão não cobrir a data. */
-.reviewcard__foot { padding-right: 54px; }
+/* O rodapé precisa de folga para os botões não cobrirem a data. */
+.reviewcard__foot { padding-right: 92px; }
 .reviewcard__body { min-width: 0; flex: 1; }
 .reviewcard__top {
   display: flex;
@@ -584,6 +590,111 @@ body[data-view="immersive"] .topbar { display: none; }
   object-fit: cover;
   border-radius: 8px;
   background: #1d1c30;
+}
+
+/* Crítica aberta: a review inteira e a conversa embaixo dela. */
+.critique {
+  background: var(--card);
+  border-radius: var(--r-lg);
+  padding: 16px;
+  margin-top: 6px;
+}
+.critique__film {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: inherit;
+}
+.critique__film img {
+  width: 52px;
+  flex: 0 0 auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #1d1c30;
+}
+.critique__film h2 { font-size: 14px; font-weight: 700; line-height: 1.25; }
+.critique__film p { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.critique__by {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, .07);
+}
+.critique__by .stars { margin-left: 2px; }
+.critique__by .comment__time { margin-left: auto; }
+/* A review pode ser longa: aqui ela aparece inteira, com respiro entre linhas. */
+.critique__text {
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: var(--ink-2);
+  margin-top: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.critique__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+/* O botão de curtir nasce absoluto no cartão; aqui volta ao fluxo. */
+.critique__actions .reviewcard__like {
+  position: static;
+  font-size: 11px;
+  padding: 5px 10px;
+}
+.critique__actions .reviewcard__like svg { width: 13px; height: 13px; }
+
+.comments { list-style: none; margin: 0; padding: 0; }
+.comment {
+  display: flex;
+  gap: 9px;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+.comment:last-child { border-bottom: 0; }
+.comment__body { min-width: 0; flex: 1; }
+.comment__top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.comment__name { color: var(--ink); font-weight: 600; font-size: 11.5px; }
+.comment__time { font-size: 10px; color: var(--muted); }
+.comment__del {
+  margin-left: auto;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 6px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  opacity: .7;
+  transition: opacity .15s ease, color .15s ease;
+}
+.comment__del svg { width: 12px; height: 12px; }
+.comment__del:hover { opacity: 1; color: var(--pink); }
+.comment__text {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  margin-top: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.comment-form { margin-top: 14px; }
+.comment-form__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
 }
 
 /* --------------------------------------------------------------------------

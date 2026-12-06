@@ -11,6 +11,7 @@ REVIEW_SELECT = """SELECT e.id, e.film_id, e.rating, e.review, e.updated,
        u.id user_id, u.username, u.avatar IS NOT NULL has_avatar,
        f.title, f.poster, f.year,
        (SELECT count(*) FROM likes WHERE entry_id=e.id) likes,
+       (SELECT count(*) FROM comments WHERE entry_id=e.id) comments,
        EXISTS(SELECT 1 FROM likes WHERE entry_id=e.id AND user_id=?) liked
 FROM entries e JOIN users u ON u.id=e.user_id JOIN films f ON f.id=e.film_id"""
 
@@ -43,6 +44,23 @@ def reviews():
     return page(items, total=total)
 
 
+@bp.route('/api/reviews/<int:entry_id>')
+def review_detail(entry_id):
+    """Uma review só, para a página da crítica.
+
+    Reaproveita a visibilidade do resto do módulo: review privada de outra
+    pessoa responde 404 como se não existisse, em vez de 403 — assim ninguém
+    descobre pelo erro que ela existe.
+    """
+    uid = current_user_id()
+    if not _visible_review(entry_id, uid):
+        return err('Review não encontrada.', 404)
+    item = db.one(REVIEW_SELECT + ' WHERE e.id=?', (uid, entry_id))
+    if not item:
+        return err('Review não encontrada.', 404)
+    return jsonify(item)
+
+
 @bp.route('/api/likes/<int:entry_id>', methods=['POST'])
 @auth
 def like(entry_id):
@@ -72,7 +90,8 @@ def review_comments(entry_id):
 
     if request.method == 'GET':
         items = db.rows(
-            """SELECT c.id, c.body, c.created, u.id user_id, u.username
+            """SELECT c.id, c.body, c.created, u.id user_id, u.username,
+                      u.avatar IS NOT NULL has_avatar
                FROM comments c JOIN users u ON u.id=c.user_id
                WHERE c.entry_id=? ORDER BY c.created, c.id""",
             (entry_id,),
@@ -84,10 +103,20 @@ def review_comments(entry_id):
     body = str(data().get('body', '')).strip()
     if not body or len(body) > 1000:
         return err('Escreva um comentário de até 1000 caracteres.')
-    db.execute(
-        'INSERT INTO comments(entry_id, user_id, body) VALUES (?,?,?)', (entry_id, session['uid'], body)
+    with db.transaction() as conn:
+        new_id = conn.execute(
+            'INSERT INTO comments(entry_id, user_id, body) VALUES (?,?,?)',
+            (entry_id, session['uid'], body),
+        ).lastrowid
+    # Devolve o comentário criado: o cliente insere na lista sem recarregar e
+    # precisa do id real para poder apagá-lo em seguida.
+    created = db.one(
+        """SELECT c.id, c.body, c.created, u.id user_id, u.username,
+                  u.avatar IS NOT NULL has_avatar
+           FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=?""",
+        (new_id,),
     )
-    return jsonify(ok=True)
+    return jsonify(ok=True, comment=created)
 
 
 @bp.route('/api/comments/<int:comment_id>', methods=['DELETE'])
@@ -190,7 +219,7 @@ def notifications():
 
     for row in db.rows(
         """SELECT u.id user_id, u.username, u.avatar IS NOT NULL has_avatar, l.created at,
-                  f.id film_id, f.title film_title
+                  f.id film_id, f.title film_title, e.id entry_id
            FROM likes l JOIN entries e ON e.id=l.entry_id JOIN users u ON u.id=l.user_id
            JOIN films f ON f.id=e.film_id
            WHERE e.user_id=? AND l.user_id!=? ORDER BY l.created DESC LIMIT 20""",
@@ -200,7 +229,7 @@ def notifications():
 
     for row in db.rows(
         """SELECT u.id user_id, u.username, u.avatar IS NOT NULL has_avatar, c.created at,
-                  f.id film_id, f.title film_title
+                  f.id film_id, f.title film_title, e.id entry_id
            FROM comments c JOIN entries e ON e.id=c.entry_id JOIN users u ON u.id=c.user_id
            JOIN films f ON f.id=e.film_id
            WHERE e.user_id=? AND c.user_id!=? ORDER BY c.created DESC LIMIT 20""",
@@ -210,7 +239,7 @@ def notifications():
 
     for row in db.rows(
         """SELECT u.id user_id, u.username, u.avatar IS NOT NULL has_avatar, e.updated at,
-                  f.id film_id, f.title film_title
+                  f.id film_id, f.title film_title, e.id entry_id
            FROM entries e JOIN follows fo ON fo.following=e.user_id JOIN users u ON u.id=e.user_id
            JOIN films f ON f.id=e.film_id
            WHERE fo.follower=? AND e.public=1 AND e.watched=1
