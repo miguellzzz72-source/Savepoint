@@ -38,6 +38,10 @@ DETAIL = 'https://store.steampowered.com/api/appdetails?appids={appid}&l=english
 TRAILER = 'https://cdn.cloudflare.steamstatic.com/steam/apps/{movie}/movie480.mp4'
 IMPORT_NS = 2000000
 
+# A Steam limita por IP e devolve 429 quando o ritmo aperta. Insistir piora:
+# a espera cresce e o lote inteiro fica preso em retentativa.
+LIMITED = 'steam limitou (429)'
+
 
 def appid_of(row):
     """O appid vem do namespace de import ou da URL da capa dos jogos curados."""
@@ -47,18 +51,31 @@ def appid_of(row):
     return int(found.group(1)) if found else None
 
 
-def fetch(appid, attempts=3):
+def fetch(appid, attempts=3, delay=0.0):
+    """Devolve (dados, motivo). `dados` é None quando não veio nada útil."""
     for attempt in range(attempts):
+        if delay:
+            time.sleep(delay)
         try:
             request = urllib.request.Request(DETAIL.format(appid=appid), headers=UA)
             with urllib.request.urlopen(request, timeout=20) as response:
                 payload = json.load(response)
             node = payload.get(str(appid)) or {}
-            return node.get('data') if node.get('success') else None
+            return (node.get('data') if node.get('success') else None), None
+        except urllib.error.HTTPError as error:
+            if error.code == 429:
+                # Uma espera longa e uma nova tentativa; se insistir, desiste
+                # e o resumo mostra quantos ficaram para a próxima rodada.
+                if attempt == 0:
+                    time.sleep(20)
+                    continue
+                return None, LIMITED
+            if attempt < attempts - 1:
+                time.sleep(1 + attempt)
         except (urllib.error.URLError, TimeoutError, ValueError):
             if attempt < attempts - 1:
                 time.sleep(1 + attempt)
-    return None
+    return None, 'steam não respondeu'
 
 
 def extract(data):
@@ -73,7 +90,7 @@ def extract(data):
     return score, trailer
 
 
-def work(row, force):
+def work(row, force, delay=0.0):
     """Só busca. A gravação fica no thread principal: em WAL, várias conexões
     escrevendo ao mesmo tempo perdem a disputa pelo -shm e voltam como banco
     somente-leitura."""
@@ -81,9 +98,9 @@ def work(row, force):
     if not appid:
         return row, None, 'sem appid'
 
-    data = fetch(appid)
+    data, reason = fetch(appid, delay=delay)
     if not data:
-        return row, None, 'steam não respondeu'
+        return row, None, reason or 'steam não respondeu'
 
     score, trailer = extract(data)
     if not score and not trailer:
@@ -112,7 +129,11 @@ def main():
     parser.add_argument('--limit', type=int, default=0)
     parser.add_argument('--only', type=str, default='')
     parser.add_argument('--force', action='store_true')
-    parser.add_argument('--workers', type=int, default=6)
+    parser.add_argument('--workers', type=int, default=4)
+    # A Steam limita por IP: com 4 workers e 0,4s de intervalo o ritmo fica
+    # perto de 10 req/s, que já é agressivo. Diminua se aparecer 429.
+    parser.add_argument('--delay', type=float, default=0.4,
+                        help='segundos de espera antes de cada requisição, por worker')
     args = parser.parse_args()
 
     if args.only:
@@ -137,7 +158,7 @@ def main():
     counts = {}
     done = 0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = {pool.submit(work, row, args.force): row for row in rows}
+        futures = {pool.submit(work, row, args.force, args.delay): row for row in rows}
         for future in as_completed(futures):
             row, changes, reason = future.result()
             counts[reason] = counts.get(reason, 0) + 1
@@ -147,6 +168,12 @@ def main():
                 print(f"  {row['id']:>8}  {row['title'][:34]:<34} atualizado")
             if done % 25 == 0:
                 print(f'  ... {done}/{len(rows)}')
+                # Ritmo muito alto faz a Steam cortar o lote inteiro; parar
+                # cedo é melhor do que terminar com metade em 429.
+                if counts.get(LIMITED, 0) > max(10, len(rows) * 0.2):
+                    print(f'\nA Steam está limitando ({counts[LIMITED]} recusas). '
+                          'Rodando de novo mais tarde, ou com --delay maior, o resto entra.')
+                    break
 
     print('\nResumo:')
     for reason, count in sorted(counts.items(), key=lambda item: -item[1]):
