@@ -69,6 +69,12 @@ class SavepointTest(unittest.TestCase):
   savepoint.init();savepoint.init()
   self.assertEqual(len(self.a.get('/api/films').json),16)
   self.assertEqual(len(self.a.get('/api/lists').json),3)
+ def test_login_normalizes_accents(self):
+  import unicodedata
+  self.post(self.a,'/api/auth/register',{'username':'João.Teste','email':'joaoteste@savepoint.local','password':'senha12345'})
+  decomposed=unicodedata.normalize('NFD','João.Teste')
+  r=self.a.post('/api/auth/login',json={'login':decomposed,'password':'senha12345'})
+  self.assertEqual(r.status_code,200,r.data)
  def test_profile_banner_upload(self):
   import base64
   from io import BytesIO

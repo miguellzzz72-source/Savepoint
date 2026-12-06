@@ -5,6 +5,7 @@ import os
 import re
 import smtplib
 import sqlite3
+import unicodedata
 from email.message import EmailMessage
 
 from flask import Blueprint, current_app, jsonify, session
@@ -37,8 +38,8 @@ def authentication(action):
         return err('Muitas tentativas. Aguarde e tente novamente.', 429)
 
     if action == 'register':
-        name = str(payload.get('username', '')).strip()
-        email = str(payload.get('email', '')).strip().lower()
+        name = unicodedata.normalize('NFKC', str(payload.get('username', ''))).strip()
+        email = unicodedata.normalize('NFKC', str(payload.get('email', ''))).strip().lower()
         password = str(payload.get('password', ''))
         if not USERNAME.fullmatch(name) or not EMAIL.fullmatch(email) or not 8 <= len(password) <= 256:
             return err('Use um nome de 3 a 24 caracteres, e-mail válido e senha de pelo menos 8 caracteres.')
@@ -52,9 +53,12 @@ def authentication(action):
             return err('Nome de usuário ou e-mail já cadastrado.')
 
     elif action == 'login':
+        # Teclados diferentes produzem acentos compostos ou decompostos;
+        # NFKC transforma os dois na mesma forma antes de consultar.
+        login_value = unicodedata.normalize('NFKC', str(payload.get('login', ''))).strip()
         user = db.one(
             'SELECT * FROM users WHERE lower(email)=lower(?) OR lower(username)=lower(?)',
-            (payload.get('login', ''), payload.get('login', '')),
+            (login_value, login_value),
         )
         if not user or not check_password_hash(user['password'], payload.get('password', '')):
             return err('Credenciais inválidas.', 401)
