@@ -502,11 +502,12 @@ body[data-view="immersive"] .topbar { display: none; }
 }
 .listcard__meta { font-size: 10px; color: var(--muted); margin-top: 4px; }
 
-/* Cartão de review */
+/* Cartão de review: capa e texto em cima, ações numa faixa embaixo. Antes as
+   ações eram absolutas no canto e caiam por cima da capa. */
 .reviewcard {
   position: relative;
   display: flex;
-  gap: 11px;
+  flex-direction: column;
   background: var(--card);
   border-radius: var(--r-md);
   padding: 12px;
@@ -519,14 +520,15 @@ body[data-view="immersive"] .topbar { display: none; }
   color: inherit;
 }
 .reviewcard + .reviewcard { margin-top: 10px; }
-/* Curtir e comentar ficam juntos no canto, fora do <a> do cartão. */
+/* Curtir e comentar ficam juntos, numa faixa própria abaixo do conteúdo. */
 .reviewcard__acts {
-  position: absolute;
-  right: 10px;
-  bottom: 9px;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 5px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, .05);
 }
 .reviewcard__like {
   display: inline-flex;
@@ -550,8 +552,8 @@ body[data-view="immersive"] .topbar { display: none; }
   border-color: rgba(243, 169, 174, .32);
 }
 .reviewcard__like.is-on svg { fill: currentColor; }
-/* O rodapé precisa de folga para os botões não cobrirem a data. */
-.reviewcard__foot { padding-right: 92px; }
+/* A faixa de ações já não divide espaço com o rodapé. */
+.reviewcard__foot { padding-right: 0; }
 .reviewcard__body { min-width: 0; flex: 1; }
 .reviewcard__top {
   display: flex;
@@ -1627,53 +1629,121 @@ body[data-shell="off"] .view {
    Perfil — composição da referência
    -------------------------------------------------------------------------- */
 
-.profile-banner {
+.profile-hero {
   position: relative;
   margin: 0 calc(var(--pad) * -1);
-  height: 200px;
+  height: 210px;
   background: #1d1b32 center/cover no-repeat;
 }
-.profile-banner::after {
+.profile-hero::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(25, 24, 40, .12) 30%, rgba(25, 24, 40, .55) 72%, var(--bg) 100%);
+  background: linear-gradient(180deg, rgba(25, 24, 40, .55) 0%, rgba(25, 24, 40, .1) 34%, rgba(25, 24, 40, .55) 74%, var(--bg) 100%);
   pointer-events: none;
 }
-.profile-banner__back,
-.profile-banner__tools {
+.profile-hero__nav { left: 14px; }
+.profile-hero__acts {
   position: absolute;
   top: calc(12px + var(--safe-t));
+  right: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Vidro escuro por cima da arte do banner: sem ele o texto some no claro. */
+.profile-hero__btn,
+.profile-hero__likes,
+.profile-hero__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(15, 14, 26, .55);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, .1);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+/* Só o botão de navegação é absoluto; os demais vivem no flex da barra. */
+.profile-hero__btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+.profile-hero__nav {
+  position: absolute;
+  top: calc(12px + var(--safe-t));
+  left: 14px;
   z-index: 2;
 }
-.profile-banner__back {
-  left: 14px;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: rgba(15, 14, 26, .5);
-  backdrop-filter: blur(8px);
-  color: var(--ink);
+.profile-hero__btn svg,
+.profile-hero__likes svg,
+.profile-hero__edit svg { width: 14px; height: 14px; }
+.profile-hero__likes { color: #eb8b9b; }
+.profile-hero__likes b { font-variant-numeric: tabular-nums; }
+.profile-hero__edit { font-weight: 600; }
+.profile-hero__edit svg { width: 13px; height: 13px; }
+.profile-hero__bell { position: relative; }
+.profile-hero__dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--pink);
+  color: var(--on-pink);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
 }
-.profile-banner__back svg { width: 20px; height: 20px; }
-.profile-banner__share { left: auto; right: 14px; }
-.profile-banner__tools { right: 14px; display: flex; gap: 6px; }
-.profile-banner__tools .icon-btn {
-  background: rgba(15, 14, 26, .5);
-  backdrop-filter: blur(8px);
-}
+/* O botão de seguir dentro da barra de vidro não deve herdar o fundo escuro. */
+.profile-hero__acts .btn { height: 32px; }
 
 .profile-id {
   position: relative;
   z-index: 2;
-  margin-top: -44px;
+  margin-top: -46px;
   text-align: center;
 }
+.profile-avatar {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.profile-ring {
+  position: absolute;
+  right: 2px;
+  top: 8px;
+}
+.ring { position: relative; display: grid; place-items: center; }
+.ring svg { position: absolute; inset: 0; }
+.ring__track { fill: none; stroke: rgba(255, 255, 255, .14); }
+.ring__bar {
+  fill: none;
+  stroke: var(--pink);
+  stroke-linecap: round;
+  transition: stroke-dasharray .45s ease;
+}
+.ring__value {
+  position: relative;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
 .avatar-frame {
-  width: 78px;
-  height: 78px;
+  width: 84px;
+  height: 84px;
   margin: 0 auto 10px;
   padding: 3px;
   border-radius: 50%;
@@ -1686,62 +1756,170 @@ body[data-shell="off"] .view {
   margin: 0;
   border: 2px solid var(--bg);
 }
-.profile-id h1 { font-size: 18px; font-weight: 700; }
-.profile-badge {
-  display: inline-block;
-  font-size: 9px;
-  vertical-align: 3px;
-  margin-left: 4px;
-  padding: 2px 5px;
-  border-radius: 5px;
-  background: var(--pink);
-  color: var(--on-pink);
-}
-.profile-links {
-  display: flex;
-  justify-content: center;
-  gap: 22px;
-  margin-top: 8px;
-}
-.profile-links button {
-  font-size: 11px;
-  color: var(--ink);
-  border-bottom: 1px solid var(--pink);
-  padding-bottom: 2px;
-}
-.profile-links button span { color: var(--muted); }
-.profile-actions {
+.profile-id h1 {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  margin-top: 12px;
+  gap: 7px;
+  font-size: 19px;
+  font-weight: 700;
 }
-.profile-actions .btn { min-width: 104px; justify-content: center; }
+.profile-platforms {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 8px;
+}
+.plat {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: #fff;
+  background: #2a2740;
+}
+.plat--ps { background: #1f5fbf; }
+.plat--xb { background: #1f7a3a; }
+.plat--ns { background: #b03030; }
+.plat--pc { background: #4a4566; }
+.plat--emu { background: #6b4a8f; }
+.profile-bio {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 8px auto 0;
+  max-width: 300px;
+  line-height: 1.45;
+}
+.profile-tally {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 10px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.profile-tally b {
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.profile-tally button { color: inherit; font-size: inherit; }
+.profile-tally button:hover b { color: var(--pink); }
 .profile-followsyou {
+  display: inline-block;
+  margin-top: 10px;
   font-size: 10px;
   color: var(--muted);
   border: 1px solid rgba(255, 255, 255, .14);
   border-radius: 999px;
   padding: 3px 8px;
 }
-.profile-bio {
-  font-size: 10.5px;
+
+/* Cinco cartões de métrica dividindo a largura. Já tentei rolagem lateral:
+   em 390px o quinto cartão ficava cortado, o que parece defeito. Melhor caber. */
+.metricrow {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+.metric {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 6px;
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .05);
+  text-align: center;
+}
+.metric__top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--pink);
+}
+.metric__top svg { width: 11px; height: 11px; flex: 0 0 auto; }
+.metric__top b {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.metric__label {
+  margin-top: 3px;
+  font-size: 7.5px;
+  letter-spacing: .03em;
+  text-transform: uppercase;
   color: var(--muted);
-  margin: 10px auto 0;
-  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.profile-stats {
+.profile-shortcuts {
   display: flex;
-  justify-content: space-around;
-  gap: 6px;
-  margin-top: 18px;
-  padding-bottom: 16px;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 12px 4px;
+  border-top: 1px solid rgba(255, 255, 255, .06);
   border-bottom: 1px solid rgba(255, 255, 255, .06);
 }
-.profile-stats .stat__num { font-size: 19px; color: #eb8b9b; }
-.profile-stats .stat__label { font-size: 8.5px; white-space: nowrap; }
+.shortcut {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  color: var(--muted);
+}
+.shortcut svg { width: 18px; height: 18px; }
+.shortcut:hover { color: var(--ink); }
+
+.trophies {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.trophy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 6px 10px;
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(255, 255, 255, .05);
+  text-align: center;
+}
+.trophy__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .05);
+  color: var(--muted);
+}
+.trophy__icon svg { width: 16px; height: 16px; }
+.trophy__name { font-size: 9.5px; font-weight: 600; color: var(--ink-2); line-height: 1.25; }
+.trophy__goal { font-size: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.trophy.is-on {
+  background: rgba(243, 169, 174, .1);
+  border-color: rgba(243, 169, 174, .3);
+}
+.trophy.is-on .trophy__icon {
+  background: rgba(243, 169, 174, .2);
+  color: var(--pink);
+}
+.trophy.is-on .trophy__icon svg { fill: currentColor; }
+.trophy.is-on .trophy__goal { color: var(--pink); }
 
 .section__head--center { justify-content: center; }
 .profile-panel {

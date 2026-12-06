@@ -445,56 +445,184 @@ export async function game(id) {
 /* Perfil                                                                     */
 /* -------------------------------------------------------------------------- */
 
+/* Selo de plataforma: quadradinho com a sigla. O nome completo vai no title,
+   porque no cabeçalho não cabe "Nintendo Switch". */
+const platformTag = (name) => {
+  const key = String(name).toLowerCase();
+  const short = key.includes('play') ? 'PS'
+    : key.includes('xbox') ? 'XB'
+      : key.includes('switch') || key.includes('nintendo') ? 'NS'
+        : key.includes('emul') ? 'EMU'
+          : key.includes('pc') || key.includes('windows') || key.includes('steam') ? 'PC'
+            : key.slice(0, 3).toUpperCase();
+  const tone = short === 'PS' ? 'ps'
+    : short === 'XB' ? 'xb'
+      : short === 'NS' ? 'ns'
+        : short === 'EMU' ? 'emu'
+          : 'pc';
+  return `<span class="plat plat--${tone}" title="${esc(name)}">${esc(short)}</span>`;
+};
+
+/* Anel de progresso: arco proporcional com o número no centro. */
+const progressRing = (percent, size = 46) => {
+  const stroke = 3;
+  const radius = (size - stroke) / 2;
+  const length = 2 * Math.PI * radius;
+  const value = Math.max(0, Math.min(100, Math.round(percent)));
+  const filled = (value / 100) * length;
+  return `<div class="ring" style="width:${size}px;height:${size}px"
+    title="${t('profile.completion')} ${value}%" aria-label="${t('profile.completion')} ${value}%" role="img">
+    <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+      <circle class="ring__track" cx="${size / 2}" cy="${size / 2}" r="${radius}" stroke-width="${stroke}"/>
+      <circle class="ring__bar" cx="${size / 2}" cy="${size / 2}" r="${radius}" stroke-width="${stroke}"
+        stroke-dasharray="${filled} ${length - filled}"
+        transform="rotate(-90 ${size / 2} ${size / 2})"/>
+    </svg>
+    <span class="ring__value">${value}</span>
+  </div>`;
+};
+
+/* Horas em número curto: 8.3k cabe no cartão, 8321 não. */
+const shortNumber = (value) => {
+  const n = Number(value) || 0;
+  if (n >= 10000) return `${Math.round(n / 1000)}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace('.0', '')}k`;
+  return String(Math.round(n));
+};
+
+/* Troféus derivados do histórico — nada inventado: cada um é um limiar sobre
+   um número que a API já devolve. */
+const TROPHIES = [
+  { id: 'first', icon: 'check', value: (s) => s.watched, target: 1 },
+  { id: 'ten', icon: 'gamepad', value: (s) => s.watched, target: 10 },
+  { id: 'fifty', icon: 'grid', value: (s) => s.watched, target: 50 },
+  { id: 'critic', icon: 'edit', value: (s) => s.reviews, target: 10 },
+  { id: 'marathon', icon: 'clock', value: (s) => Math.floor(s.hours || 0), target: 100 },
+  { id: 'master', icon: 'trophy', value: (s) => s.mastered, target: 1 },
+];
+
+const trophyShelf = (stats) => {
+  const earned = TROPHIES.filter((trophy) => trophy.value(stats) >= trophy.target).length;
+  return `<section class="section" id="trofeus">
+    <div class="section__head">
+      <h2 class="section__title">${t('profile.trophies')}</h2>
+      <span class="muted" style="font-size:10.5px">${earned}/${TROPHIES.length}</span>
+    </div>
+    <div class="trophies">
+      ${TROPHIES.map((trophy) => {
+    const value = trophy.value(stats);
+    const done = value >= trophy.target;
+    return `<div class="trophy ${done ? 'is-on' : ''}">
+          <div class="trophy__icon">${icon(trophy.icon)}</div>
+          <div class="trophy__name">${t(`trophy.${trophy.id}`)}</div>
+          <div class="trophy__goal">${done ? t('trophy.earned') : `${Math.min(value, trophy.target)}/${trophy.target}`}</div>
+        </div>`;
+  }).join('')}
+    </div>
+  </section>`;
+};
+
 export async function profile(id) {
-  const u = await get(`/users/${id}`, 20000);
-  const isMe = state.user?.id === u.id;
+  const myId = state.user?.id;
+  const isMine = myId != null && String(myId) === String(id);
+  // O sino só mostra número no próprio perfil; o aviso alheio não é assunto
+  // de quem está olhando.
+  const [u, notifs] = await Promise.all([
+    get(`/users/${id}`, 20000),
+    isMine ? get('/notifications', 5000).catch(() => []) : Promise.resolve([]),
+  ]);
+  const isMe = myId != null && myId === u.id;
   const name = esc(u.username);
   const stats = u.stats || {};
   const favorites = u.favorites || [];
   const recent = u.recent || [];
   const reviews = u.reviews || [];
+  const watched = Number(stats.watched) || 0;
+  const completed = Number(stats.completed) || 0;
+  const percent = watched ? (completed / watched) * 100 : 0;
   const banner = u.has_banner
     ? `/api/users/${u.id}/banner?v=${state.avatarVersion}`
     : '/static/brand/banner-default.png';
 
+  const metrics = [
+    { icon: 'gamepad', value: shortNumber(watched), label: t('profile.totalGames') },
+    { icon: 'edit', value: shortNumber(stats.reviews), label: t('profile.reviews') },
+    { icon: 'check', value: shortNumber(completed), label: t('profile.completed') },
+    { icon: 'clock', value: shortNumber(stats.hours), label: t('profile.hours') },
+    {
+      icon: 'star',
+      value: stats.avg_rating ? Number(stats.avg_rating).toFixed(1) : '—',
+      label: t('profile.average'),
+    },
+  ];
+
+  const shortcuts = [
+    { icon: 'gamepad', label: t('profile.totalGames'), href: '/biblioteca' },
+    { icon: 'edit', label: t('profile.reviews'), href: '/comunidade' },
+    { icon: 'list', label: t('profile.lists'), href: '/listas' },
+    { icon: 'grid', label: t('profile.gallery'), href: '#favoritos' },
+    { icon: 'bookmark', label: t('nav.diary'), href: '/diario' },
+  ];
+
   return `
-  <div class="profile-banner" style="background-image:url('${banner}')">
-    <button class="profile-banner__back" data-act="back" aria-label="${t('common.back')}">${icon('back')}</button>
-    ${isMe
-      ? `<div class="profile-banner__tools">
-           <button class="icon-btn" data-act="edit-profile" aria-label="${t('profile.edit')}">${icon('edit')}</button>
-           <button class="icon-btn" data-act="share" aria-label="${t('profile.share')}">${icon('share')}</button>
-         </div>`
-      : `<button class="profile-banner__back profile-banner__share" data-act="share" aria-label="${t('profile.share')}">${icon('share')}</button>`}
+  <div class="profile-hero" style="background-image:url('${banner}')">
+    <button class="profile-hero__btn profile-hero__nav" ${isMe ? 'data-act="open-drawer"' : 'data-act="back"'}
+      aria-label="${isMe ? t('nav.openMenu') : t('common.back')}">
+      ${icon(isMe ? 'menu' : 'back')}
+    </button>
+    <div class="profile-hero__acts">
+      <span class="profile-hero__likes" title="${t('profile.likes')}">
+        ${icon('heart')}<b>${shortNumber(u.likes_received)}</b>
+      </span>
+      ${isMe
+        ? `<a class="profile-hero__edit" href="/ajustes">${icon('edit')} ${t('profile.edit')}</a>`
+        : followButton(u, 'btn--sm')}
+      <button class="profile-hero__btn" data-act="share" aria-label="${t('profile.share')}">${icon('more')}</button>
+      ${isMe
+        ? `<a class="profile-hero__btn profile-hero__bell" href="/notificacoes" aria-label="${t('notifications.title')}">
+             ${icon('bell')}${notifs.length ? `<i class="profile-hero__dot">${notifs.length > 9 ? '9+' : notifs.length}</i>` : ''}
+           </a>`
+        : ''}
+    </div>
   </div>
 
   <div class="profile-id">
-    <div class="avatar-frame">${avatar({ id: u.id, username: u.username, has_avatar: u.has_avatar }, 'avatar--xl')}</div>
-    <h1>${name} <span class="profile-badge" title="${t('profile.member')}">✦</span>${u.is_pro ? `<span class="plan-pill plan-pill--pro">${t('profile.pro')}</span>` : ''}</h1>
-    <div class="profile-links">
-      <button data-act="connections" data-id="${u.id}" data-type="followers">${u.followers} <span>${t('connections.followers')}</span></button>
-      <button data-act="connections" data-id="${u.id}" data-type="following">${u.following} <span>${t('connections.following')}</span></button>
+    <div class="profile-avatar">
+      <div class="avatar-frame">${avatar({ id: u.id, username: u.username, has_avatar: u.has_avatar }, 'avatar--xl')}</div>
+      <div class="profile-ring">${progressRing(percent)}</div>
     </div>
-    ${isMe ? '' : `<div class="profile-actions">
-      ${followButton(u)}
-      ${u.follows_you ? `<span class="profile-followsyou">${t('profile.followsYou')}</span>` : ''}
-    </div>`}
-    ${u.bio ? `<p class="profile-bio">${esc(u.bio)}${u.location ? ` · ${esc(u.location)}` : ''}</p>` : ''}
+    <h1>${name}${u.is_pro ? `<span class="plan-pill plan-pill--pro">${t('profile.pro')}</span>` : ''}</h1>
+    ${u.platforms?.length ? `<div class="profile-platforms">${u.platforms.map(platformTag).join('')}</div>` : ''}
+    ${u.bio || u.location ? `<p class="profile-bio">${esc(u.bio || '')}${u.location ? `${u.bio ? ' · ' : ''}${esc(u.location)}` : ''}</p>` : ''}
+    <div class="profile-tally">
+      <span><b>${watched}</b> ${t('profile.totalGames').toLowerCase()}</span>
+      <button data-act="connections" data-id="${u.id}" data-type="following"><b>${u.following}</b> ${t('connections.following').toLowerCase()}</button>
+      <button data-act="connections" data-id="${u.id}" data-type="followers"><b>${u.followers}</b> ${t('connections.followers').toLowerCase()}</button>
+    </div>
+    ${isMe ? '' : (u.follows_you ? `<span class="profile-followsyou">${t('profile.followsYou')}</span>` : '')}
   </div>
 
-  <div class="profile-stats">
-    <div class="stat"><div class="stat__num">${stats.watched || 0}</div><div class="stat__label">${t('profile.totalGames')}</div></div>
-    <div class="stat"><div class="stat__num">${stats.this_year || 0}</div><div class="stat__label">${t('profile.thisYear')}</div></div>
-    <div class="stat"><div class="stat__num">${stats.lists || 0}</div><div class="stat__label">${t('profile.lists')}</div></div>
-    <div class="stat"><div class="stat__num">${stats.reviews || 0}</div><div class="stat__label">${t('profile.reviews')}</div></div>
+  <div class="metricrow">
+    ${metrics.map((m) => `<div class="metric">
+      <div class="metric__top">${icon(m.icon)}<b>${m.value}</b></div>
+      <div class="metric__label">${m.label}</div>
+    </div>`).join('')}
   </div>
 
-  <section class="section profile-panel">
+  <nav class="profile-shortcuts" aria-label="${t('profile.shortcuts')}">
+    ${shortcuts.map((s, index) => `<a class="shortcut" href="${s.href}">
+      ${icon(s.icon)}<span>${s.label}</span>
+    </a>`).join('')}
+  </nav>
+
+  <section class="section profile-panel" id="favoritos">
     <div class="section__head section__head--center"><h2 class="section__title">${t('profile.favorites')}</h2></div>
     ${favorites.length
       ? `<div class="grid-4">${favorites.map((f) => poster(f)).join('')}</div>`
       : `<div class="favorite-slots">${[1, 2, 3, 4].map(() => '<span class="favorite-slot"></span>').join('')}<p>${t('profile.favoritesEmpty')}</p>${isMe ? `<a class="btn btn--ghost btn--sm" href="/explorar">${t('home.chooseGame')}</a>` : ''}</div>`}
   </section>
+
+  ${trophyShelf(stats)}
 
   <section class="section">
     <div class="section__head"><h2 class="section__title">${t('profile.recentlyPlayed')}</h2>${isMe ? `<a class="section__link" href="/diario">${t('common.seeAll')}</a>` : ''}</div>
@@ -1285,6 +1413,8 @@ export async function settings() {
     <p class="form-error" id="settings-error" hidden></p>
     <button class="btn btn--pink btn--block" type="submit">${t('common.save')}</button>
   </form>
+  <a class="btn btn--ghost btn--block" href="/api/export" download style="margin-top:12px">${icon('share')} ${t('settings.exportData')}</a>
+  <p class="muted" style="font-size:10px;margin-top:6px;text-align:center">${t('settings.exportHint')}</p>
   <button class="btn btn--ghost btn--block" data-act="logout" style="margin-top:12px">${icon('logout')} ${t('settings.logout')}</button>`;
 }
 

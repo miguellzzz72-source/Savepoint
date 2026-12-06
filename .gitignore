@@ -13,3 +13,5 @@ __pycache__/
 *.bak*
 server.log
 server.err
+share/
+export/

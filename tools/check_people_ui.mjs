@@ -78,7 +78,7 @@ const perfil = await render(() => screens.profile(outroId));
 check('tem o botão data-act="follow"', perfil.includes('data-act="follow"'), perfil.slice(0, 60));
 check('rótulo "Seguir"', text(perfil).includes('Seguir'), text(perfil).slice(0, 120));
 check('marca o estado atual no atributo', /data-following="0"/.test(perfil));
-check('botão fica em profile-actions', perfil.includes('profile-actions'));
+check('botão fica na barra do banner', perfil.includes('profile-hero__acts'));
 
 console.log('\n2. Perfil já seguido + segue você');
 override = (url) => (url.includes(`/api/users/${outroId}`) ? {
@@ -101,8 +101,8 @@ console.log('\n4. Meu próprio perfil não tem botão de seguir');
 override = (url) => (url.includes('/api/users/7') ? { ...outro, id: 7, username: 'joaoteste' } : null);
 const meu = await render(() => screens.profile(7));
 check('sem botão de seguir', !meu.includes('data-act="follow"'));
-check('sem profile-actions', !meu.includes('profile-actions'));
-check('mantém o botão de editar', meu.includes('data-act="edit-profile"'));
+check('mostra o atalho de editar no lugar do seguir', meu.includes('profile-hero__edit'));
+check('editar leva aos ajustes', meu.includes('href="/ajustes"'));
 
 console.log('\n5. Tela de pessoas');
 override = null;
