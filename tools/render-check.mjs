@@ -1,8 +1,13 @@
 /* Renderiza as telas reais fora do navegador e confere o idioma do HTML.
- * Usa o servidor de teste em :3199 como fonte de dados.
+
+   ATENÇÃO: a seção 12 NÃO é somente leitura — ela registra uma conta e um
+   registro no banco do servidor apontado por BASE, e não há rota de exclusão
+   de conta para desfazer. Rodar contra o banco de trabalho deixa um
+   "rendercheck" no feed. Aponte SAVEPOINT_BASE para um servidor com banco
+   descartável quando quiser só conferir a renderização.
  */
 
-const BASE = 'http://localhost:3100';
+const BASE = process.env.SAVEPOINT_BASE || 'http://localhost:3100';
 const ROOT = 'file:///C:/Users/davif/savepoint/savepoint/static/js/';
 
 /* --- stubs mínimos de ambiente ------------------------------------------- */
