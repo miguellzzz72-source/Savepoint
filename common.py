@@ -140,7 +140,10 @@ def favorite_limit(user_id):
 
 # O registro nasceu como dois booleanos. Estes seis estados são a leitura que
 # falta: "abandonado" não é "não jogado", e "platinado" não é "zerado".
-STATUSES = ('playing', 'completed', 'mastered', 'dropped', 'on_hold', 'backlog')
+#
+# A ordem é a da jornada e é a mesma usada pela interface (STATUS_ORDER em
+# screens.js): pausar fica antes de abandonar porque está mais perto de jogar.
+STATUSES = ('playing', 'completed', 'mastered', 'on_hold', 'dropped', 'backlog')
 
 # `backlog` é o único que ainda não foi jogado; os outros cinco contam como
 # jogados em prateleiras, estatísticas e feed.

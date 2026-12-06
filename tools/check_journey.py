@@ -177,6 +177,46 @@ items = quero.get('items') if isinstance(quero, dict) else quero
 ids = [item['film_id'] for item in items]
 check('entra na lista do usuário', 10 in ids, ids)
 
+print('\n11. Biblioteca agrupada por status')
+# Ana já tem: 1 completed, 5 completed, 6 mastered, 7 mastered, 9 completed,
+# 10 backlog, 2 e 3 sem status (limpos na seção 3).
+set_entry(ana, 4, status='playing', platform='Nintendo Switch', hours=12)
+set_entry(ana, 11, status='on_hold')
+set_entry(ana, 12, status='dropped')
+
+biblioteca = ana.get('/api/library').json
+grupos = biblioteca['groups']
+ordem = [g['status'] for g in grupos]
+esperada = [s for s in ('playing', 'completed', 'mastered', 'on_hold', 'dropped', 'backlog')
+            if s in ordem]
+check('grupos vêm na ordem da jornada', ordem == esperada, ordem)
+check('nenhum grupo vazio', all(g['games'] for g in grupos), [len(g['games']) for g in grupos])
+check('total bate com a soma', biblioteca['total'] == sum(len(g['games']) for g in grupos),
+      biblioteca['total'])
+check('jogando tem 1 jogo', next(g for g in grupos if g['status'] == 'playing')['games'][0]['id'] == 4)
+check('pausado tem 1 jogo', next(g for g in grupos if g['status'] == 'on_hold')['games'][0]['id'] == 11)
+check('abandonado tem 1 jogo', next(g for g in grupos if g['status'] == 'dropped')['games'][0]['id'] == 12)
+check('backlog tem 1 jogo', next(g for g in grupos if g['status'] == 'backlog')['games'][0]['id'] == 10)
+
+jogo = next(g for g in grupos if g['status'] == 'playing')['games'][0]
+check('jogo traz plataforma', jogo.get('platform') == 'Nintendo Switch', jogo.get('platform'))
+check('jogo traz horas', jogo.get('hours') == 12.0, jogo.get('hours'))
+check('jogo traz capa e título', bool(jogo.get('poster')) and jogo.get('title') == 'Hades',
+      jogo.get('title'))
+check('sem status não aparece', not any(
+    g['status'] is None for g in grupos))
+todos = [item['id'] for g in grupos for item in g['games']]
+check('jogo sem status fica de fora', 2 not in todos, todos)
+
+r = app.test_client().get('/api/library')
+check('exige sessão', r.status_code == 401, r.status_code)
+
+print('\n12. Biblioteca é por usuário')
+bruno_lib = bruno.get('/api/library').json
+ids_bruno = [item['id'] for g in bruno_lib['groups'] for item in g['games']]
+check('bruno não vê a biblioteca de ana', 4 not in ids_bruno, ids_bruno)
+check('bruno vê o que ele mesmo registrou', 9 in ids_bruno, ids_bruno)
+
 print('\n' + (f'{len(fails)} FALHA(S): {fails}' if fails else 'TUDO CERTO'))
 TMP.cleanup()
 sys.exit(1 if fails else 0)

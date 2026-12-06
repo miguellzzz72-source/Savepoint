@@ -93,12 +93,18 @@ export async function home() {
   }
 
   let feed = reviews;
+  let mine = [];
   if (state.user) {
     try {
       const friends = await get('/feed', 30000);
       if (friends.length) feed = friends;
     } catch {
       /* feed é opcional */
+    }
+    try {
+      mine = (await get('/library', 30000)).groups || [];
+    } catch {
+      /* biblioteca é opcional na home */
     }
   }
 
@@ -118,6 +124,8 @@ export async function home() {
     <h1>${t('home.greeting', { name })}</h1>
     <p>${t('home.subtitle')}</p>
   </div>
+
+  ${continuePlaying(mine)}
 
   <section class="section">
     ${sectionHead(t('home.popular'), '/explorar')}
@@ -777,6 +785,45 @@ export async function addFilmToListSheet(listId) {
 /* -------------------------------------------------------------------------- */
 /* Diário e quero jogar                                                       */
 /* -------------------------------------------------------------------------- */
+
+/* Biblioteca: o acervo agrupado por status, na ordem da jornada. */
+export async function library() {
+  if (!state.user) { location.assign('/login'); return ''; }
+  const data = await get('/library', 10000);
+  const groups = data.groups || [];
+
+  return `
+  <div class="composer__head" style="padding-top:calc(8px + var(--safe-t))">
+    <h1 style="font-size:22px;font-weight:700">${t('library.title')}</h1>
+    <span class="muted" style="margin-left:auto;font-size:11.5px">${count(data.total || 0, 'common.games')}</span>
+  </div>
+  ${groups.length
+    ? groups.map((group) => `<section class="section">
+        <div class="section__head">
+          <h2 class="section__title">
+            <span class="statusopt__dot statusopt__dot--${group.status}"></span>
+            ${t(`status.${group.status}`)}
+          </h2>
+          <span class="muted" style="font-size:11px">${group.games.length}</span>
+        </div>
+        <div class="grid-4">${group.games.map((f) => poster(f, { title: true })).join('')}</div>
+      </section>`).join('')
+    : emptyState(t('library.title'), t('library.empty'), `<a class="btn btn--pink btn--sm" href="/explorar">${t('home.chooseGame')}</a>`)}`;
+}
+
+/* Bloco da home: o que está em andamento, direto na primeira tela. */
+export const continuePlaying = (groups) => {
+  const ativos = groups.filter((group) => group.status === 'playing' || group.status === 'on_hold');
+  const games = ativos.flatMap((group) => group.games.map((f) => ({ ...f, status: group.status })));
+  if (!games.length) return '';
+  return `<section class="section">
+    <div class="section__head">
+      <h2 class="section__title">${t('home.continue')}</h2>
+      <a class="section__link" href="/biblioteca">${t('common.seeAll')}</a>
+    </div>
+    ${rail(games.slice(0, 10).map((f) => poster(f, { title: true, badge: t(`status.${f.status}`) })))}
+  </section>`;
+};
 
 export async function diary() {
   if (!state.user) { location.assign('/login'); return ''; }

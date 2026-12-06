@@ -109,6 +109,24 @@ def convert(appid, detail):
     )
 
 
+_CURATED_KEYS = None
+
+
+def curated_keys():
+    """Títulos já cobertos pelo catálogo curado, na forma normalizada.
+
+    A importação não deve reintroduzir "Grand Theft Auto V Enhanced" ao lado
+    do "Grand Theft Auto V" curado. Carregado uma vez por execução.
+    """
+    global _CURATED_KEYS
+    if _CURATED_KEYS is None:
+        _CURATED_KEYS = {
+            db.normalize_title(row['title'])
+            for row in db.rows('SELECT title FROM films WHERE id < 100')
+        }
+    return _CURATED_KEYS
+
+
 def import_one(appid):
     detail = (fetch_json(DETAIL.format(appid=appid)) or {}).get(str(appid), {})
     if not detail.get('success'):
@@ -118,6 +136,8 @@ def import_one(appid):
         return None, False
     existing = db.one('SELECT id FROM films WHERE id=?', (row[0],))
     if existing:
+        return appid, False
+    if db.normalize_title(row[1]) in curated_keys():
         return appid, False
     db.execute(
         """INSERT OR IGNORE INTO films(id, title, original, year, poster, backdrop,

@@ -124,6 +124,35 @@ def entries():
     return jsonify(ok=True)
 
 
+@bp.route('/api/library')
+@auth
+def library():
+    """A biblioteca agrupada por status, na ordem da jornada.
+
+    `entries.status` já era gravado, mas nada lia de volta: a pessoa marcava
+    "Jogando" e o jogo continuava indistinguível de um zerado. Aqui cada grupo
+    vira uma prateleira.
+    """
+    uid = session['uid']
+    rows = db.rows(
+        """SELECT e.status, e.platform, e.hours, e.rating, e.updated,
+                  f.id, f.title, f.poster, f.year, f.genre
+           FROM entries e JOIN films f ON f.id=e.film_id
+           WHERE e.user_id=? AND e.status IS NOT NULL
+           ORDER BY e.updated DESC""",
+        (uid,),
+    )
+
+    groups = {}
+    for row in rows:
+        groups.setdefault(row.pop('status'), []).append(row)
+
+    return jsonify(
+        groups=[{'status': status, 'games': groups[status]} for status in STATUSES if status in groups],
+        total=len(rows),
+    )
+
+
 @bp.route('/api/diary', methods=['GET', 'POST'])
 @auth
 def diary():

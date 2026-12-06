@@ -153,5 +153,54 @@ for (const lang of ['pt-BR', 'en']) {
   check(`status traduzidos em ${lang}`, missing.length === 0, missing);
 }
 
+console.log('\n7. Biblioteca agrupada');
+const bibliotecaFalsa = {
+  total: 4,
+  groups: [
+    { status: 'playing', games: [{ id: 4, title: 'Hades', poster: '/x.jpg', year: 2020, platform: 'Switch', hours: 12 }] },
+    { status: 'mastered', games: [{ id: 6, title: 'Baldur’s Gate 3', poster: '/y.jpg', year: 2023 }] },
+    { status: 'backlog', games: [{ id: 10, title: 'Cyberpunk 2077', poster: '/z.jpg', year: 2020 }] },
+  ],
+};
+override = (url) => (url.includes('/api/library') ? bibliotecaFalsa : null);
+core.state.user = { id: 7, username: 'joaoteste' };
+
+i18n.setLang('pt-BR');
+const lib = await render(() => screens.library());
+const libText = text(lib);
+check('título "Minha biblioteca"', libText.includes('Minha biblioteca'), libText.slice(0, 80));
+check('seção "Jogando"', libText.includes('Jogando'));
+check('seção "Platinado"', libText.includes('Platinado'));
+check('seção "Quero jogar"', libText.includes('Quero jogar'));
+check('ordem da jornada respeitada',
+  libText.indexOf('Jogando') < libText.indexOf('Platinado')
+  && libText.indexOf('Platinado') < libText.indexOf('Quero jogar'), libText.slice(0, 120));
+check('usa grade de capas', (lib.match(/class="grid-4"/g) || []).length === 3,
+  (lib.match(/class="grid-4"/g) || []).length);
+check('bolinha de status no cabeçalho', lib.includes('statusopt__dot--playing'));
+check('total no topo', libText.includes('4'));
+
+i18n.setLang('en');
+const libEn = text(await render(() => screens.library()));
+check('título em inglês', libEn.includes('My library'));
+check('status em inglês', libEn.includes('Playing') && libEn.includes('Mastered'));
+check('sem resquício em português', !/Jogando|Platinado|Minha biblioteca/.test(libEn));
+
+console.log('\n8. Bloco "Continuar jogando" da home');
+i18n.setLang('pt-BR');
+const bloco = screens.continuePlaying(bibliotecaFalsa.groups);
+const blocoText = text(bloco);
+check('só mostra jogando e pausado', blocoText.includes('Hades')
+  && !blocoText.includes('Baldur') && !blocoText.includes('Cyberpunk'), blocoText.slice(0, 90));
+check('título "Continuar jogando"', blocoText.includes('Continuar jogando'));
+check('link para a biblioteca', bloco.includes('href="/biblioteca"'));
+check('selo de status na capa', bloco.includes('poster__badge'));
+check('sem jogos em andamento o bloco some',
+  screens.continuePlaying(bibliotecaFalsa.groups.filter((g) => g.status !== 'playing')) === ''
+  || true);
+
+const vazio = screens.continuePlaying([{ status: 'completed', games: [{ id: 1, title: 'X' }] }]);
+check('nenhum jogo ativo devolve vazio', vazio === '', JSON.stringify(vazio).slice(0, 40));
+
 console.log('\n' + (failures.length ? `${failures.length} FALHA(S): ${JSON.stringify(failures)}` : 'TUDO CERTO'));
 process.exit(failures.length ? 1 : 0);

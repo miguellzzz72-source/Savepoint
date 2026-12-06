@@ -6,6 +6,7 @@ reconhecidos e não recebem o mesmo passo duas vezes.
 """
 
 import os
+import re
 import sqlite3
 from contextlib import closing, contextmanager
 
@@ -189,6 +190,26 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user ON login_sessions(user_id);
 
 def _has_column(conn, table, column):
     return any(row['name'] == column for row in conn.execute(f'PRAGMA table_info({table})'))
+
+
+# Ruído de edição que faz o mesmo jogo aparecer duas vezes ("Remastered", "GOTY").
+_EDITION = re.compile(
+    r"\b(goty|game of the year|definitive|complete|deluxe|ultimate|remastered|"
+    r"enhanced|special|director'?s cut|edition|collection|remake|trilogy|"
+    r"bundle|pack|classic|vr)\b"
+)
+
+
+def normalize_title(title):
+    """Chave de comparação: sem marca registrada, sem sufixo de edição.
+
+    Mora aqui porque prateleiras, importação e migração precisam da mesma
+    regra; `common` importa `db`, então não pode ser o contrário.
+    """
+    text = (title or '').lower()
+    text = re.sub(r'[™®©]', '', text)
+    text = _EDITION.sub(' ', text)
+    return re.sub(r'[^a-z0-9]+', '', text)
 
 
 def _legacy_done(conn, name):
@@ -379,6 +400,28 @@ def _game_scores(conn):
         conn.execute('UPDATE films SET metacritic=? WHERE id=?', (score, film_id))
 
 
+def _dedupe_imports(conn):
+    """Apaga do catálogo importado o que duplica um jogo curado.
+
+    A Steam lista "Grand Theft Auto V Enhanced" ao lado do "Grand Theft Auto V"
+    curado, e os dois apareciam como jogos diferentes na busca. A regra é
+    estreita de propósito: só cai linha importada (id alto) que colide com uma
+    curada, e só quando ninguém registrou nada nela.
+    """
+    curated = conn.execute('SELECT id, title FROM films WHERE id < 100').fetchall()
+    known = {normalize_title(row['title']): row['id'] for row in curated}
+
+    for row in conn.execute('SELECT id, title FROM films WHERE id >= 2000000').fetchall():
+        if normalize_title(row['title']) not in known:
+            continue
+        used = any(
+            conn.execute(f'SELECT 1 FROM {table} WHERE film_id=? LIMIT 1', (row['id'],)).fetchone()
+            for table in ('entries', 'favorites', 'list_films', 'diary_sessions')
+        )
+        if not used:
+            conn.execute('DELETE FROM films WHERE id=?', (row['id'],))
+
+
 MIGRATIONS = [
     ('0001_baseline', _baseline),
     ('0002_diary_history', _diary_history),
@@ -393,6 +436,7 @@ MIGRATIONS = [
     ('0011_player_journey', _player_journey),
     ('0012_game_times', _game_times),
     ('0013_game_scores', _game_scores),
+    ('0014_dedupe_imports', _dedupe_imports),
 ]
 
 

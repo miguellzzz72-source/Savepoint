@@ -32,6 +32,7 @@ const ROUTES = [
   { path: /^\/listas$/, render: () => screens.lists() },
   { path: /^\/lista\/(\d+)$/, render: (id) => screens.listDetail(id) },
   { path: /^\/diario$/, render: () => screens.diary() },
+  { path: /^\/biblioteca$/, render: () => screens.library() },
   { path: /^\/quero-jogar$/, render: () => screens.watchlist() },
   { path: /^\/comunidade$/, render: () => screens.community() },
   { path: /^\/pessoas$/, render: () => screens.people() },
@@ -138,7 +139,21 @@ const ACTIONS = {
   'more-reviews': (el) => screens.moreReviews(el),
   'more-films': (el) => screens.moreFilms(el),
   'edit-profile': () => navigate('/ajustes'),
-  'edit-banner': () => navigate('/ajustes'),
+  like: async (el) => {
+    if (!(await requireUser())) return;
+    const was = el.dataset.liked === '1';
+    try {
+      await send(`/likes/${el.dataset.id}`);
+      // Atualiza no lugar em vez de render(): o card aparece em várias telas
+      // e um re-render jogaria a página para o topo no meio da leitura.
+      const now = !was;
+      el.dataset.liked = now ? '1' : '0';
+      el.setAttribute('aria-pressed', String(now));
+      el.classList.toggle('is-on', now);
+      const counter = el.querySelector('span');
+      if (counter) counter.textContent = String(Math.max(0, Number(counter.textContent) + (now ? 1 : -1)));
+    } catch (error) { toast(error.message); }
+  },
   connections: (el) => screens.connectionsSheet(Number(el.dataset.id), el.dataset.type),
   'remove-avatar': () => removeImage('avatar'),
   'remove-banner': () => removeImage('banner'),

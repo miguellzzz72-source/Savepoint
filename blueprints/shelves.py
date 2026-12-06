@@ -5,7 +5,6 @@ Prateleira que não junta jogos suficientes desaparece sozinha: o catálogo mand
 não a vontade de preencher a tela.
 """
 
-import re
 import sqlite3
 
 from flask import Blueprint, jsonify
@@ -17,12 +16,9 @@ bp = Blueprint('shelves', __name__)
 MIN_ITEMS = 4
 LIMIT = 12
 
-# Ruído de edição que faz o mesmo jogo aparecer duas vezes ("Remastered", "GOTY"...).
-_EDITION = re.compile(
-    r"\b(goty|game of the year|definitive|complete|deluxe|ultimate|remastered|"
-    r"enhanced|special|director'?s cut|edition|collection|remake|trilogy|"
-    r"bundle|pack|classic|vr)\b"
-)
+# A regra de comparação de título mora em `db` porque a importação e a
+# migração de duplicatas precisam exatamente da mesma.
+normalize = db.normalize_title
 
 FIELDS = ('id', 'title', 'year', 'poster', 'backdrop', 'rating', 'genre', 'director', 'platforms')
 
@@ -49,14 +45,6 @@ GTA = [
     'Grand Theft Auto: San Andreas', 'Grand Theft Auto: Vice City',
     'Grand Theft Auto III', 'Grand Theft Auto IV', 'Grand Theft Auto V',
 ]
-
-
-def normalize(title):
-    """Chave de comparação: sem marca registrada, sem sufixo de edição."""
-    text = (title or '').lower()
-    text = re.sub(r'[™®©]', '', text)
-    text = _EDITION.sub(' ', text)
-    return re.sub(r'[^a-z0-9]+', '', text)
 
 
 def _dedupe(rows, limit=LIMIT):

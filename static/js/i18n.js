@@ -21,8 +21,13 @@ const FALLBACK = 'pt-BR';
 
 const PT = {
   /* Navegação */
+  'app.title': 'Savepoint — registre, descubra e compartilhe jogos',
   'nav.home': 'Início',
   'nav.explore': 'Explorar',
+  'nav.library': 'Biblioteca',
+  'library.title': 'Minha biblioteca',
+  'library.empty': 'Nada registrado ainda. Marque um jogo como "Jogando" e ele aparece aqui.',
+  'home.continue': 'Continuar jogando',
   'nav.diary': 'Meu diário',
   'nav.watchlist': 'Quero jogar',
   'nav.lists': 'Listas',
@@ -214,6 +219,7 @@ const PT = {
   'game.playedOn': 'Jogado em {platform}',
   'game.loggedHours': '{hours}h registradas',
   'game.noHours': 'Sem horas registradas',
+  'review.like': 'Curtir review',
   'review.status': 'Status',
   'review.platform': 'Onde você jogou',
   'review.hours': 'Horas jogadas',
@@ -424,8 +430,13 @@ const PT = {
 
 const EN = {
   /* Navigation */
+  'app.title': 'Savepoint — log, discover and share games',
   'nav.home': 'Home',
   'nav.explore': 'Explore',
+  'nav.library': 'Library',
+  'library.title': 'My library',
+  'library.empty': 'Nothing logged yet. Mark a game as "Playing" and it shows up here.',
+  'home.continue': 'Continue playing',
   'nav.diary': 'My diary',
   'nav.watchlist': 'Want to play',
   'nav.lists': 'Lists',
@@ -617,6 +628,7 @@ const EN = {
   'game.playedOn': 'Played on {platform}',
   'game.loggedHours': '{hours}h logged',
   'game.noHours': 'No hours logged',
+  'review.like': 'Like this review',
   'review.status': 'Status',
   'review.platform': 'Where you played it',
   'review.hours': 'Hours played',
@@ -858,6 +870,9 @@ export function setLang(code) {
   current = normalizeLang(code) || FALLBACK;
   try { localStorage.setItem(STORAGE_KEY, current); } catch { /* modo privado */ }
   document.documentElement.lang = current;
+  // O <title> do HTML é só o valor inicial: sem isso ele fica preso em
+  // português mesmo com a interface em inglês.
+  document.title = t('app.title');
   return current;
 }
 

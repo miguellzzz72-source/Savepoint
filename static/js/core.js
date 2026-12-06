@@ -206,30 +206,40 @@ export function hydrateImages(root = document) {
   });
 }
 
-export function poster(film, { stars: showStars = false, title = false } = {}) {
+export function poster(film, { stars: showStars = false, title = false, badge = '' } = {}) {
   const id = film.id ?? film.film_id;
   return `<a class="poster" href="/jogo/${id}">
-    <div class="poster__img"><img data-fade loading="lazy" src="${media(film.poster)}" ${film.backdrop ? `data-fallback="${media(film.backdrop)}"` : ''} alt="${esc(t('game.coverAlt', { title: film.title }))}"></div>
+    <div class="poster__img"><img data-fade loading="lazy" src="${media(film.poster)}" ${film.backdrop ? `data-fallback="${media(film.backdrop)}"` : ''} alt="${esc(t('game.coverAlt', { title: film.title }))}">${badge ? `<span class="poster__badge">${esc(badge)}</span>` : ''}</div>
     ${title ? `<div class="poster__title">${esc(film.title)}</div>` : ''}
     ${showStars && (film.user_rating || film.rating) ? `<div class="poster__meta">${stars(film.user_rating || film.rating)}</div>` : ''}
   </a>`;
 }
 
 export function reviewCard(item) {
-  return `<a class="reviewcard" href="/jogo/${item.film_id}">
-    ${avatar({ id: item.user_id, username: item.username, has_avatar: item.has_avatar }, 'avatar--sm')}
-    <div class="reviewcard__body">
-      <div class="reviewcard__top">
-        <span class="reviewcard__name">${esc(item.username)}</span>
-        ${stars(item.rating)}
+  // O botão de curtir não pode ficar dentro do <a>: clique em botão dentro de
+  // link é HTML inválido e o navegador dispara os dois. São irmãos.
+  const liked = Boolean(item.liked);
+  return `<div class="reviewcard">
+    <a class="reviewcard__link" href="/jogo/${item.film_id}">
+      ${avatar({ id: item.user_id, username: item.username, has_avatar: item.has_avatar }, 'avatar--sm')}
+      <div class="reviewcard__body">
+        <div class="reviewcard__top">
+          <span class="reviewcard__name">${esc(item.username)}</span>
+          ${stars(item.rating)}
+        </div>
+        <p class="reviewcard__text">${esc(item.review)}</p>
+        <div class="reviewcard__foot">
+          <span>${esc(item.title)}</span>
+          <span>·</span>
+          <span>${when(item.updated || item.created)}</span>
+        </div>
       </div>
-      <p class="reviewcard__text">${esc(item.review)}</p>
-      <div class="reviewcard__foot">
-        <span>${esc(item.title)}</span>
-        <span>·</span>
-        <span>${when(item.updated || item.created)}</span>
-      </div>
-    </div>
-    <div class="reviewcard__poster"><img data-fade loading="lazy" src="${media(item.poster)}" ${item.backdrop ? `data-fallback="${media(item.backdrop)}"` : ''} alt=""></div>
-  </a>`;
+      <div class="reviewcard__poster"><img data-fade loading="lazy" src="${media(item.poster)}" ${item.backdrop ? `data-fallback="${media(item.backdrop)}"` : ''} alt=""></div>
+    </a>
+    <button class="reviewcard__like ${liked ? 'is-on' : ''}" type="button"
+      data-act="like" data-id="${item.id}" data-liked="${liked ? 1 : 0}"
+      aria-pressed="${liked}" aria-label="${t('review.like')}">
+      ${icon('heart')}<span>${item.likes || 0}</span>
+    </button>
+  </div>`;
 }

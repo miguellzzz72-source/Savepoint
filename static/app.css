@@ -421,6 +421,29 @@ body[data-view="immersive"] .topbar { display: none; }
 }
 .poster__img img.is-loaded { opacity: 1; }
 .poster:hover .poster__img img { transform: scale(1.04); }
+
+/* Selo de status sobre a capa, para a fileira dizer o que é sem rótulo extra. */
+.poster__badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: var(--ink);
+  background: rgba(13, 13, 16, .78);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, .12);
+  pointer-events: none;
+}
+/* Cabeçalho de grupo da biblioteca: bolinha de status antes do título. */
+.section__title .statusopt__dot {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
 .grid-4 .poster__title { min-height: 26px; }
 .poster__title {
   margin-top: 7px;
@@ -481,13 +504,48 @@ body[data-view="immersive"] .topbar { display: none; }
 
 /* Cartão de review */
 .reviewcard {
+  position: relative;
   display: flex;
   gap: 11px;
   background: var(--card);
   border-radius: var(--r-md);
   padding: 12px;
 }
+.reviewcard__link {
+  display: flex;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+}
 .reviewcard + .reviewcard { margin-top: 10px; }
+.reviewcard__like {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .07);
+  cursor: pointer;
+  transition: color .15s ease, background .15s ease;
+}
+.reviewcard__like svg { width: 12px; height: 12px; }
+.reviewcard__like:hover { color: var(--ink); background: rgba(255, 255, 255, .09); }
+.reviewcard__like.is-on {
+  color: var(--pink);
+  background: rgba(243, 169, 174, .14);
+  border-color: rgba(243, 169, 174, .32);
+}
+.reviewcard__like.is-on svg { fill: currentColor; }
+/* O rodapé precisa de folga para o botão não cobrir a data. */
+.reviewcard__foot { padding-right: 54px; }
 .reviewcard__body { min-width: 0; flex: 1; }
 .reviewcard__top {
   display: flex;
