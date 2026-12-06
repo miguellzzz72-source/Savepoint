@@ -152,9 +152,9 @@ export function authScreen(mode = 'login') {
              <label class="field"><span class="field__label">E-mail</span>
                <div class="input-group">${icon('share')}<input class="input" name="email" type="email" autocomplete="email" required placeholder="voce@email.com"></div></label>`
           : `<label class="field"><span class="field__label">E-mail ou usuário</span>
-               <div class="input-group">${icon('user')}<input class="input" name="login" autocomplete="username" autocapitalize="none" required placeholder="voce@email.com"></div></label>`}
+               <div class="input-group">${icon('user')}<input class="input" name="login" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="voce@email.com"></div></label>`}
         <label class="field"><span class="field__label">Senha</span>
-          <div class="input-group">${icon('lock')}<input class="input" name="password" type="password" autocomplete="${register ? 'new-password' : 'current-password'}" required minlength="8" placeholder="mínimo 8 caracteres"></div></label>
+          <div class="input-group">${icon('lock')}<input class="input" name="password" type="password" autocomplete="${register ? 'new-password' : 'off'}" required minlength="8" placeholder="mínimo 8 caracteres"></div></label>
         ${register ? '' : '<div class="auth__aux"><a href="/recuperar">Esqueci minha senha</a></div>'}
         <p class="form-error" id="auth-error" hidden></p>
         <button class="btn btn--pink btn--block" type="submit">${register ? 'Criar conta' : 'Entrar'}</button>
