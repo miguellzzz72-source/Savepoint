@@ -42,7 +42,10 @@ DB = os.environ.get('DATABASE_PATH', os.path.join(BASE_DIR, 'savepoint.db'))
 # o próprio Origin do navegador. PUBLIC_HOST continua valendo para outros
 # domínios, e a checagem continua restrita a estes hosts — nome sufixo
 # compartilhado abriria CSRF entre apps no mesmo domínio da plataforma.
-PUBLIC_FALLBACK_HOSTS = ('wbapp-mpkruhgcvb2r3eebe4lcgf.apps.workbuddy.host',)
+PUBLIC_FALLBACK_HOSTS = (
+    'wbapp-mpkruhgcvb2r3eebe4lcgf.apps.workbuddy.host',
+    'wbapp-t3jy5igp5kdy4cmkrbvsrk.apps.workbuddy.host',
+)
 
 DEV_SECRET = 'development-only-change-me'
 CSP = (
