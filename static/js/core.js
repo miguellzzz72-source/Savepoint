@@ -202,19 +202,24 @@ export function hydrateImages(root = document) {
       img.src = alt;
       return true;
     };
-    if (img.complete && !img.naturalWidth) fallback();
+    // Sem capa e sem backdrop, o cartão assume a inicial do jogo em vez de
+    // ficar um retângulo vazio.
+    const fail = () => img.classList.add('is-failed');
+    if (img.complete && !img.naturalWidth) { if (!fallback()) fail(); }
     if (img.complete && img.naturalWidth) img.classList.add('is-loaded');
     else {
       img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
-      img.addEventListener('error', fallback, { once: true });
+      img.addEventListener('error', () => { if (!fallback()) fail(); });
     }
   });
 }
 
-export function poster(film, { stars: showStars = false, title = false, badge = '' } = {}) {
+export function poster(film, { stars: showStars = false, title = false, badge = '', wide = false } = {}) {
   const id = film.id ?? film.film_id;
-  return `<a class="poster" href="/jogo/${id}">
-    <div class="poster__img"><img data-fade loading="lazy" src="${media(film.poster)}" ${film.backdrop ? `data-fallback="${media(film.backdrop)}"` : ''} alt="${esc(t('game.coverAlt', { title: film.title }))}">${badge ? `<span class="poster__badge">${esc(badge)}</span>` : ''}</div>
+  const initial = (film.title || '?').trim().charAt(0).toUpperCase();
+  const src = wide ? (film.backdrop || film.poster) : film.poster;
+  return `<a class="poster${wide ? ' poster--wide' : ''}" href="/jogo/${id}">
+    <div class="poster__img"><img data-fade loading="lazy" src="${media(src)}" ${film.backdrop ? `data-fallback="${media(film.backdrop)}"` : ''} alt="${esc(t('game.coverAlt', { title: film.title }))}"><span class="poster__ph" aria-hidden="true"></span><span class="poster__fb" aria-hidden="true">${esc(initial)}</span>${badge ? `<span class="poster__badge">${esc(badge)}</span>` : ''}</div>
     ${title ? `<div class="poster__title">${esc(film.title)}</div>` : ''}
     ${showStars && (film.user_rating || film.rating) ? `<div class="poster__meta">${stars(film.user_rating || film.rating)}</div>` : ''}
   </a>`;

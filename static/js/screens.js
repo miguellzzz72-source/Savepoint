@@ -129,7 +129,7 @@ export async function home() {
 
   <section class="section">
     ${sectionHead(t('home.popular'), '/explorar')}
-    ${rail(popular.slice(0, 12).map((f) => poster(f)))}
+    ${rail(popular.slice(0, 12).map((f) => poster(f, { wide: true })))}
   </section>
 
   ${(shelves || []).map((shelf) => `
@@ -480,6 +480,28 @@ export async function game(id) {
   <p class="game-synopsis is-clamped" id="synopsis">${esc(film.synopsis || t('game.noSynopsis'))}</p>
   <button class="link-more" data-act="expand-synopsis">${t('game.readMore')}</button>
 
+  <div class="game-actions">
+    <div class="game-actions__row">
+      <button class="btn btn--pink" data-act="status-sheet" data-id="${film.id}">
+        ${icon('gamepad')} ${statusLabel(entry.status)}
+      </button>
+      <button class="btn btn--ghost" data-act="favorite" data-id="${film.id}" ${film.favorite ? 'style="color:var(--pink);border-color:rgba(243,169,174,.45)"' : ''}>
+        ${film.favorite ? `${icon('heart')} ${t('game.favorited')}` : `${icon('heart')} ${t('game.favorite')}`}
+      </button>
+    </div>
+    <div class="game-actions__row">
+      <button class="btn btn--ghost" data-act="add-to-list" data-id="${film.id}">${icon('plus')} ${t('game.list')}</button>
+      <a class="btn btn--ghost" href="/review/${film.id}">${icon('edit')} ${t('game.writeReview')}</a>
+      <button class="btn btn--ghost" data-act="share" aria-label="${t('profile.share')}">${icon('share')}</button>
+    </div>
+    ${entry.status ? `<p class="game-entryline">
+      <b>${statusLabel(entry.status)}</b>
+      ${entry.platform ? `<span>${t('game.playedOn', { platform: esc(entry.platform) })}</span>` : ''}
+      ${entry.hours ? `<span>${t('game.loggedHours', { hours: entry.hours })}</span>` : ''}
+    </p>` : ''}
+  </div>
+
+
   ${gameDetails(film)}
 
   <section class="section">
@@ -505,27 +527,6 @@ export async function game(id) {
       ${film.hours_avg ? `<div class="time time--real"><b>${film.hours_avg}h</b><span>${t('game.hoursAvg')}</span><i>${t('game.hoursCount', { n: film.hours_count })}</i></div>` : ''}
     </div>
   </section>` : ''}
-
-  <div class="game-actions">
-    <div class="game-actions__row">
-      <button class="btn btn--pink" data-act="status-sheet" data-id="${film.id}">
-        ${icon('gamepad')} ${statusLabel(entry.status)}
-      </button>
-      <button class="btn btn--ghost" data-act="favorite" data-id="${film.id}" ${film.favorite ? 'style="color:var(--pink);border-color:rgba(243,169,174,.45)"' : ''}>
-        ${film.favorite ? `${icon('heart')} ${t('game.favorited')}` : `${icon('heart')} ${t('game.favorite')}`}
-      </button>
-    </div>
-    <div class="game-actions__row">
-      <button class="btn btn--ghost" data-act="add-to-list" data-id="${film.id}">${icon('plus')} ${t('game.list')}</button>
-      <a class="btn btn--ghost" href="/review/${film.id}">${icon('edit')} ${t('game.writeReview')}</a>
-      <button class="btn btn--ghost" data-act="share" aria-label="${t('profile.share')}">${icon('share')}</button>
-    </div>
-    ${entry.status ? `<p class="game-entryline">
-      <b>${statusLabel(entry.status)}</b>
-      ${entry.platform ? `<span>${t('game.playedOn', { platform: esc(entry.platform) })}</span>` : ''}
-      ${entry.hours ? `<span>${t('game.loggedHours', { hours: entry.hours })}</span>` : ''}
-    </p>` : ''}
-  </div>
 
   <section class="ratings">
     ${total
@@ -719,7 +720,6 @@ export async function profile(id) {
     ${u.platforms?.length ? `<div class="profile-platforms">${u.platforms.map(platformTag).join('')}</div>` : ''}
     ${u.bio || u.location ? `<p class="profile-bio">${esc(u.bio || '')}${u.location ? `${u.bio ? ' · ' : ''}${esc(u.location)}` : ''}</p>` : ''}
     <div class="profile-tally">
-      <span><b>${watched}</b> ${t('profile.totalGames').toLowerCase()}</span>
       <button data-act="connections" data-id="${u.id}" data-type="following"><b>${u.following}</b> ${t('connections.following').toLowerCase()}</button>
       <button data-act="connections" data-id="${u.id}" data-type="followers"><b>${u.followers}</b> ${t('connections.followers').toLowerCase()}</button>
     </div>
@@ -1416,7 +1416,7 @@ export async function stats() {
       ? `<span class="plan-pill plan-pill--pro" style="margin-left:auto">${icon('star')} ${t('stats.proBadge')}</span>`
       : `<a class="plan-pill" href="/pro" style="margin-left:auto">${t('stats.freeBadge')}</a>`}
   </div>
-  <p class="muted" style="font-size:12px;margin:-4px 0 18px">${esc(planLine)}</p>
+  ${pro ? `<p class="muted" style="font-size:12px;margin:-4px 0 18px">${esc(planLine)}</p>` : '<div style="height:14px"></div>'}
 
   ${empty
     ? emptyState(t('stats.title'), t('stats.empty'), `<a class="btn btn--pink btn--sm" href="/explorar">${t('home.chooseGame')}</a>`)

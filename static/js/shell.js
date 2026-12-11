@@ -107,7 +107,10 @@ export function syncShell(path) {
   $('#tabbar').innerHTML = tabs
     .map((tab) => {
       const on = path === tab.href || (tab.href !== '/' && path.startsWith(tab.href));
-      return `<a class="tabbar__tab ${on ? 'is-active' : ''}" href="${tab.href}" aria-label="${tab.label}">${icon(tab.icon)}</a>`;
+      return `<a class="tabbar__tab ${on ? 'is-active' : ''}" href="${tab.href}" aria-label="${tab.label}"${on ? ' aria-current="page"' : ''}>
+        <span class="tabbar__icon">${icon(tab.icon)}</span>
+        <span class="tabbar__label">${tab.label}</span>
+      </a>`;
     })
     .join('');
 
